@@ -18,6 +18,7 @@ npm run dev        # http://localhost:5173
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run sim` | Headless physics test: the car must lap, drift and climb without leaving the planet |
+| `npm run audio` | Regenerates the synthesised sound effects in `public/audio/` |
 | `npm run resume` | Regenerates `public/Valay_Andhariya_Resume.pdf` from `src/content/portfolio.ts` |
 
 Requires Node 23.6+ (scripts run TypeScript directly).
@@ -27,6 +28,14 @@ Requires Node 23.6+ (scripts run TypeScript directly).
 The car starts on **autopilot** and tours the circuit by itself. Any drive key takes the wheel; after 8 seconds without input the autopilot takes back over.
 
 <kbd>W A S D</kbd> / arrows to drive, <kbd>Space</kbd> to drift (release to boost), <kbd>R</kbd> to reset, <kbd>N</kbd> to toggle night mode.
+
+### Sound
+
+Off by default (toggle on the start screen or the 🔇 button). All sounds are synthesised by `npm run audio` (`scripts/audio.ts`), so they are original. <kbd>H</kbd> honks.
+
+### Things to find
+
+Tyre marks when you drift, sparks on the kerbs, birds around the mountain, a ring station in high orbit (click it to watch a docking), and an arcade cabinet by the beach shack that shows your best lap.
 
 ### Sections
 

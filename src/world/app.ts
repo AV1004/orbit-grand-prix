@@ -27,12 +27,16 @@ import { KeyboardInput } from '../car/input.ts';
 import { TouchControls } from '../car/touch.ts';
 import { createCarModel } from '../car/model.ts';
 import { type DriveInput, Vehicle } from '../car/vehicle.ts';
+import { Audio } from '../audio/audio.ts';
 import { Hud } from '../ui/hud.ts';
+import { Loader } from '../ui/loader.ts';
 import { Labels } from '../ui/labels.ts';
 import { Panel } from '../ui/panel.ts';
 import { SECTIONS, type SectionId, setAssetBase } from '../ui/sections.ts';
 import { detectTier, qualityFor } from '../utils/quality.ts';
-import { LapTimer } from './lapTimer.ts';
+import { formatLapTime, LapTimer } from './lapTimer.ts';
+import { CarEffects } from './effects.ts';
+import { createDelights } from './delights.ts';
 import { Lighting } from './lighting.ts';
 import { loadModels } from './assets.ts';
 import { createPlanet } from './planet.ts';
@@ -65,14 +69,13 @@ export interface WorldOptions {
 
 export async function startWorld(container: HTMLElement, opts: WorldOptions = {}): Promise<World> {
   setAssetBase(import.meta.env.BASE_URL);
-  // Models first (Phase 5 turns this into the full loading screen).
-  const loading = document.createElement('p');
-  loading.className = 'loading';
-  loading.setAttribute('role', 'status');
-  loading.textContent = 'Warming up tyres… 0%';
-  container.appendChild(loading);
-  const models = await loadModels((p) => (loading.textContent = `Warming up tyres… ${Math.round(p * 100)}%`));
-  loading.remove();
+  const audio = new Audio(import.meta.env.BASE_URL);
+  const loader = new Loader(container, audio.enabled);
+  loader.onRecruiter = () => opts.onRecruiterMode?.();
+  container.classList.add('pre-start');
+  const models = await loadModels((p) => loader.progress(p * 0.85));
+  loader.progress(0.9, 'Building the planet…');
+  await new Promise((r) => setTimeout(r, 30)); // let the bar paint before the heavy build
 
   const params = new URLSearchParams(location.search);
   const debug = params.has('debug');
@@ -105,6 +108,7 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
   renderer.toneMappingExposure = 1.05;
   Lighting.configure(renderer, quality.softShadows);
   renderer.domElement.className = 'world-canvas';
+  renderer.domElement.setAttribute('aria-hidden', 'true'); // everything interactive is real HTML on top
   container.appendChild(renderer.domElement);
 
   // ---- scene ------------------------------------------------------------------
@@ -122,6 +126,10 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
   const zones = createZones();
   scene.add(zones.group);
   const launch = new RocketLaunch(structures.rocket);
+  const effects = new CarEffects(pixelRatio);
+  scene.add(effects.group);
+  const delights = createDelights();
+  scene.add(delights.group);
   const lighting = new Lighting(scene, quality.shadowMapSize);
   const post = quality.post ? new Post(renderer, scene, camera, quality.msaa) : null;
 
@@ -246,10 +254,12 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
     input.enabled = false;
     labels.enabled = false;
     hud.setMenuOpen(false);
+    audio.click();
     container.classList.add('panel-open');
     panel.open(id, { scrollTo: o.scrollTo });
   }
   panel.onClose = () => {
+    audio.click();
     paused = false;
     input.enabled = true;
     labels.enabled = true;
@@ -264,8 +274,10 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
     labels.enabled = false;
     hud.toast('3… 2… 1… Liftoff!', 3);
     launch.start();
+    audio.rocket(true);
   };
   launch.onLanded = () => {
+    audio.rocket(false);
     paused = false;
     labels.enabled = true;
     flyBack();
@@ -295,8 +307,53 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
       onClick: () => openSection('projects', { scrollTo: `project-${m.project.id}`, moon: m }),
     });
   }
+  labels.add({
+    key: 'station',
+    text: 'Ring station',
+    sub: 'Try docking',
+    className: 'label-moon',
+    at: delights.station.pos,
+    maxDistance: 260,
+    onClick: () => {
+      if (delights.station.docking || panel.isOpen) return;
+      audio.click();
+      paused = true;
+      labels.enabled = false;
+      flyTo(delights.station.pos, delights.station.pos, () => {
+        const st = delights.station;
+        // Watch from the side of the station, a little ahead of the shuttle.
+        fly.look.copy(st.pos).addScaledVector(st.axis, 8);
+        fly.eye.copy(st.pos).addScaledVector(st.axis, 26).addScaledVector(fly.up.copy(st.pos).normalize(), 12);
+      });
+      hud.toast('Matching the spin…', 3);
+      delights.station.dock();
+    },
+  });
+  delights.station.onDocked = () => {
+    hud.toast('Docked. Smooth flying! 🛰️', 2.5);
+    paused = false;
+    labels.enabled = true;
+    flyBack();
+  };
+  labels.add({
+    key: 'arcade',
+    text: 'Arcade',
+    sub: 'High score',
+    className: 'label-moon',
+    at: delights.arcade.labelAt,
+    maxDistance: 45,
+    onClick: () => {
+      audio.click();
+      hud.toast(timer.bestLap !== null ? `High score: ${formatLapTime(timer.bestLap)}. Take the wheel and beat it!` : 'No high score yet. Take the wheel and set one!', 3.5);
+    },
+  });
   hud.onMenu = (id) => openSection(id, { fly: true });
   hud.onRecruiter = () => opts.onRecruiterMode?.();
+  hud.onSoundToggle = () => {
+    void audio.setEnabled(!audio.enabled);
+    hud.setSound(audio.enabled);
+    hud.toast(audio.enabled ? 'Sound on' : 'Sound off', 1.2);
+  };
 
   // ---- loop -------------------------------------------------------------------
   const clock = new Timer();
@@ -344,7 +401,10 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
       input.resetRequested = false;
       resetCar();
     }
-    input.honkRequested = false; // honk arrives with audio in Phase 5
+    if (input.honkRequested) {
+      input.honkRequested = false;
+      audio.honk();
+    }
 
     mergeInput();
     if (paused) { input.driveKeyPressed = false; if (touch) touch.engaged = false; }
@@ -412,8 +472,9 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
       camera.quaternion.slerp(aim.quaternion, Math.min(1, k * 1.4));
       skyUp = _from.copy(camera.position).normalize();
     }
-    const focus = fly.k > 0.5 ? (launch.running ? launch.worldPos : fly.look) : renderPos;
-    lighting.update(dt, focus, fly.k > 0.5 ? focus.clone().normalize() : chase.up);
+    const flyFocus = fly.k > 0.5 && (launch.running || fly.look.lengthSq() > 100);
+    const focus = flyFocus ? (launch.running ? launch.worldPos : fly.look) : renderPos;
+    lighting.update(dt, focus, flyFocus ? focus.clone().normalize() : chase.up);
     if (overview !== null) {
       // ?overview=<azimuth>,<elevation>[,distance] in radians
       const [az = 0, el = 0.35, dist = 200] = overview.split(',').map(Number);
@@ -436,6 +497,9 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
     wu.uSky!.value.copy(sky.horizon);
     structures.update(elapsed);
     launch.update(dt, elapsed);
+    delights.update(dt, elapsed);
+    effects.update(dt, elapsed, car, !paused && !autopilotOn && manual.brake > 0 && car.forwardSpeed > 4);
+    delights.arcade.setBest(formatLapTime(timer.bestLap));
     zones.update(elapsed, panel.current);
     labels.update(camera, container.clientWidth, container.clientHeight);
 
@@ -449,13 +513,14 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
       }
     }
 
+    audio.update(car.speed, paused || autopilotOn ? 0.5 : manual.throttle, paused);
     const boostLevel = car.boostTime > 0 ? 1 : Math.min(1, car.driftCharge / 2.5);
     hud.update(dt, timer, car.speed, boostLevel);
 
     if (post?.enabled) post.render(dt);
     else renderer.render(scene, camera);
 
-    if (watchdog && elapsed > 4) {
+    if (watchdog && started && elapsed - startedAt > 4) {
       wdFrames++;
       wdTime += dt;
       if (wdTime >= 2.5) {
@@ -463,7 +528,7 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
         wdFrames = 0;
         wdTime = 0;
         if (avg < 40 && post?.enabled) post.disable();
-        else if (avg < 18 && pixelRatio <= 1 && elapsed > 12) opts.onSlow?.();
+        else if (avg < 18 && pixelRatio <= 1 && elapsed - startedAt > 12) opts.onSlow?.();
         else if (avg < 28 && pixelRatio > 1) {
           pixelRatio = 1;
           renderer.setPixelRatio(1);
@@ -511,9 +576,42 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
   onResize();
   raf = requestAnimationFrame(frame);
 
-  // Deep link: /#projects opens that section once the world is up.
-  const hash = location.hash.slice(1) as SectionId;
-  if (SECTIONS.some((s) => s.id === hash)) window.setTimeout(() => openSection(hash, { fly: true }), 600);
+  // ---- intro: wait in deep space for Start, then swoop down to the car ------------------
+  input.enabled = false;
+  labels.enabled = false;
+  let started = false, startedAt = 0;
+  const spaceEye = () => {
+    // Behind and above the car, far out in space, looking at the planet.
+    dir.copy(car.pos).normalize();
+    return dir.clone().multiplyScalar(240).addScaledVector(car.fwd, -120);
+  };
+  fly.k = 1;
+  fly.eye.copy(spaceEye());
+  fly.look.set(0, 0, 0);
+  fly.up.copy(car.fwd);
+  renderer.compile(scene, camera);
+  loader.ready();
+  loader.onStart = (sound) => {
+    started = true;
+    startedAt = elapsed;
+    void audio.setEnabled(sound);
+    hud.setSound(sound);
+    loader.hide(reducedMotion);
+    container.classList.remove('pre-start');
+    input.enabled = true;
+    flyTween?.kill();
+    flyTween = gsap.to(fly, {
+      k: 0,
+      duration: reducedMotion ? 0 : 4.2,
+      ease: 'power2.inOut',
+      onComplete: () => {
+        labels.enabled = true;
+        // Deep link: /#projects opens that section once we've landed.
+        const hash = location.hash.slice(1) as SectionId;
+        if (SECTIONS.some((x) => x.id === hash)) openSection(hash, { fly: true });
+      },
+    });
+  };
 
   return {
     dispose() {
@@ -525,6 +623,8 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions = {}
       flyTween?.kill();
       panel.root.remove();
       labels.dispose();
+      audio.dispose();
+      loader.root.remove();
       touch?.dispose();
       todTween?.kill();
       window.removeEventListener('keydown', onKey);

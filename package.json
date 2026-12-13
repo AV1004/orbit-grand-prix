@@ -12,14 +12,17 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "sim": "node scripts/sim.ts",
-    "resume": "node scripts/resume/build.ts"
+    "resume": "node scripts/resume/build.ts",
+    "audio": "node scripts/audio.ts"
   },
   "dependencies": {
     "gsap": "^3.15.1",
+    "howler": "^2.2.4",
     "postprocessing": "^6.39.6",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/howler": "^2.2.13",
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",

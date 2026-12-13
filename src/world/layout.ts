@@ -76,6 +76,7 @@ export interface Layout {
   /** Pier: from the beach (start) out over the lagoon (end), on the deck surface. */
   pier: { start: Vector3; end: Vector3 };
   shack: { pos: Vector3; up: Vector3; facing: Vector3 };
+  arcade: { pos: Vector3; up: Vector3; facing: Vector3 };
   observatory: { pos: Vector3; up: Vector3 };
   launchPad: { pos: Vector3; up: Vector3 };
   colliders: ColliderSet;
@@ -197,6 +198,13 @@ function buildLayout(): Layout {
   colliders.add(shack.pos, 2.4);
   keepOut.push({ dir: shackDir, angle: 0.08 });
 
+  // Retro arcade cabinet: beside the shack (outside the shelf ring), facing the same way.
+  const shackSide = new Vector3().crossVectors(shack.facing, shackDir).normalize();
+  const arcadeDir = shack.pos.clone().addScaledVector(shackSide, 6.6).addScaledVector(shack.facing, 1.2).normalize();
+  const arcade = { pos: groundPoint(arcadeDir, 0.05), up: arcadeDir.clone(), facing: shack.facing.clone() };
+  colliders.add(arcade.pos, 0.8);
+  keepOut.push({ dir: arcadeDir, angle: 0.035 });
+
   // ---- circuit structures (colliders; meshes live in structures.ts) -----------------
   const p = new Vector3();
   const addChain = (u0: number, u1: number, s: number, r: number, spacing: number) => {
@@ -316,7 +324,7 @@ function buildLayout(): Layout {
     tufts.push(place(d, 0.7, 0.7 + rand() * 0.6, rand(), 0.05));
   }
 
-  return { pines, palms, rocks, tufts, lamps, pier, shack, observatory, launchPad, colliders };
+  return { pines, palms, rocks, tufts, lamps, pier, shack, arcade, observatory, launchPad, colliders };
 }
 
 /** Inverse of duFor. */

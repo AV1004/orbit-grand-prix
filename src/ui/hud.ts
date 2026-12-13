@@ -38,7 +38,7 @@ export class Hud {
         <div><span data-el="speed">0</span><small>km/h</small></div>
         <div class="hud-boost"><i data-el="boost"></i></div>
       </section>
-      <p class="hud-hint" data-el="hint"><kbd>W A S D</kbd>/<kbd>↑←↓→</kbd> take the wheel · <kbd>Space</kbd> drift, release to boost · <kbd>R</kbd> reset · <kbd>N</kbd> night</p>
+      <p class="hud-hint" data-el="hint"><kbd>W A S D</kbd>/<kbd>↑←↓→</kbd> take the wheel · <kbd>Space</kbd> drift, release to boost · <kbd>R</kbd> reset · <kbd>H</kbd> honk · <kbd>N</kbd> night</p>
       <nav class="hud-menu" aria-label="Portfolio sections">
         <button type="button" class="hud-btn hud-menu-toggle" data-el="menuToggle" aria-expanded="false" aria-controls="hud-menu-list">
           <span aria-hidden="true">☰</span> <span class="hud-btn-label">Menu</span>
@@ -50,6 +50,9 @@ export class Hud {
       <div class="hud-tools">
         <button type="button" class="hud-btn" data-el="recruiter" title="A fast, simple 2D version of this portfolio">
           <span aria-hidden="true">▤</span> <span class="hud-btn-label">Recruiter mode</span>
+        </button>
+        <button type="button" class="hud-btn" data-el="sound" aria-pressed="false" title="Sound (off by default)">
+          <span aria-hidden="true" data-el="soundIcon">🔇</span> <span class="hud-btn-label">Sound</span>
         </button>
         <button type="button" class="hud-btn" data-el="auto" aria-pressed="true" title="The car drives itself until you press a drive key">
           <span aria-hidden="true">⟳</span> <span class="hud-btn-label" data-el="autoLabel">Autopilot on</span>
@@ -65,7 +68,14 @@ export class Hud {
     this.el.night!.addEventListener('click', () => this.onNightToggle?.());
     this.el.auto!.addEventListener('click', () => this.onAutopilotToggle?.());
     this.el.recruiter!.addEventListener('click', () => this.onRecruiter?.());
+    this.el.sound!.addEventListener('click', () => this.onSoundToggle?.());
     this.el.menuToggle!.addEventListener('click', () => this.setMenuOpen(this.el.menuToggle!.getAttribute('aria-expanded') !== 'true'));
+    this.root.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.root.classList.contains('menu-open')) {
+        this.setMenuOpen(false);
+        this.el.menuToggle!.focus();
+      }
+    });
     this.el.menuList!.addEventListener('click', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-section]')?.dataset.section as SectionId | undefined;
       if (!id) return;
@@ -79,6 +89,13 @@ export class Hud {
   onMenu: ((id: SectionId) => void) | null = null;
   /** The visitor asked for the 2D page. */
   onRecruiter: (() => void) | null = null;
+
+  onSoundToggle: (() => void) | null = null;
+
+  setSound(on: boolean): void {
+    this.el.sound!.setAttribute('aria-pressed', String(on));
+    this.el.soundIcon!.textContent = on ? '🔊' : '🔇';
+  }
 
   setMenuOpen(open: boolean): void {
     this.el.menuToggle!.setAttribute('aria-expanded', String(open));
