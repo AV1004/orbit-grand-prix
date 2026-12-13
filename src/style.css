@@ -15,7 +15,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 #app { position: fixed; inset: 0; }
 .world-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 
@@ -70,10 +70,44 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 
 .hud-debug { top: 64px; right: 16px; padding: 8px 10px; font: 12px/1.4 ui-monospace, monospace; white-space: pre; }
 
-@media (max-width: 720px) {
-  .hud-hint { display: none; } /* mobile controls + hint arrive in Phase 5 */
-  .hud-time { font-size: 22px; }
+/* ---- touch controls --------------------------------------------------------- */
+.touch { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.touch-zone { position: absolute; left: 0; bottom: 0; width: 55%; height: 65%; pointer-events: auto; touch-action: none; }
+.touch-stick {
+  position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%;
+  border: 2px solid rgba(255, 247, 236, .35); background: rgba(24, 20, 40, .28);
+  opacity: 0; transition: opacity .15s;
 }
+.touch-stick.on { opacity: 1; }
+.touch-stick i {
+  position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%;
+  background: rgba(255, 247, 236, .85); box-shadow: 0 4px 14px rgba(0,0,0,.3);
+}
+.touch-drift {
+  position: absolute; right: calc(20px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom));
+  width: 84px; height: 84px; border-radius: 50%; pointer-events: auto; touch-action: none;
+  font: inherit; font-size: 13px; font-weight: 800; letter-spacing: .08em; color: var(--ink);
+  background: var(--glass); border: 2px solid rgba(255, 211, 107, .55);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.touch-drift.on { background: rgba(255, 122, 61, .6); transform: scale(.95); }
+.hud-hint.faded { opacity: 0; transition: opacity 1s; }
+.hud-hint b { color: var(--ink); }
+
+@media (max-width: 720px), (max-height: 500px) {
+  .hud-timing { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); padding: 8px 10px; min-width: 150px; }
+  .hud-time { font-size: 20px; margin-bottom: 4px; }
+  .hud-rows { font-size: 11px; }
+  .sector { font-size: 10px; }
+  .hud-tools { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); gap: 6px; }
+  .hud-btn { padding: 0; width: 40px; height: 40px; font-size: 18px; display: grid; place-items: center; }
+  .hud-btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hud-speed { right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); min-width: 110px; padding: 6px 12px; }
+  .hud-speed span { font-size: 26px; }
+  .hud-hint { white-space: normal; text-align: center; width: max-content; max-width: calc(100% - 24px); font-size: 12px; }
+  .hud-toast { font-size: 14px; top: 26%; }
+}
+.hud.is-touch .hud-hint { bottom: auto; top: calc(130px + env(safe-area-inset-top)); white-space: normal; text-align: center; max-width: calc(100% - 24px); }
 @media (prefers-reduced-motion: reduce) {
   .hud-toast, .hud-boost i { transition: none; }
 }

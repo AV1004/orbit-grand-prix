@@ -24,8 +24,9 @@ import {
 import { autopilot } from '../car/autopilot.ts';
 import { ChaseCamera } from '../car/chaseCamera.ts';
 import { KeyboardInput } from '../car/input.ts';
+import { TouchControls } from '../car/touch.ts';
 import { createCarModel } from '../car/model.ts';
-import { Vehicle } from '../car/vehicle.ts';
+import { type DriveInput, Vehicle } from '../car/vehicle.ts';
 import { Hud } from '../ui/hud.ts';
 import { detectTier, qualityFor } from '../utils/quality.ts';
 import { LapTimer } from './lapTimer.ts';
@@ -116,6 +117,17 @@ export async function startWorld(container: HTMLElement): Promise<World> {
   const input = new KeyboardInput();
   const timer = new LapTimer(safeStorage());
   const hud = new Hud(container);
+  const touch = isMobile || params.has('touch') ? new TouchControls(container) : null;
+  hud.setTouchMode(touch !== null);
+  /** Keyboard and touch combined (a laptop with a touch screen can use both). */
+  const manual: DriveInput = { throttle: 0, brake: 0, steer: 0, drift: false };
+  const mergeInput = () => {
+    const k = input.state, t = touch?.state;
+    manual.throttle = Math.max(k.throttle, t?.throttle ?? 0);
+    manual.brake = Math.max(k.brake, t?.brake ?? 0);
+    manual.steer = t && Math.abs(t.steer) > Math.abs(k.steer) ? t.steer : k.steer;
+    manual.drift = k.drift || !!t?.drift;
+  };
 
   // Interpolation state.
   const prevPos = car.pos.clone();
@@ -184,7 +196,7 @@ export async function startWorld(container: HTMLElement): Promise<World> {
     prevPos.copy(car.pos);
     prevQuat.copy(curQuat);
 
-    const drive = autopilotOn ? autopilot(car) : input.state;
+    const drive = autopilotOn ? autopilot(car) : manual;
     car.step(PHYSICS_DT, drive);
     car.getQuaternion(curQuat);
 
@@ -216,10 +228,12 @@ export async function startWorld(container: HTMLElement): Promise<World> {
     }
     input.honkRequested = false; // honk arrives with audio in Phase 5
 
-    const st = input.state;
-    const held = st.throttle > 0 || st.brake > 0 || Math.abs(st.steer) > 0.01 || st.drift;
-    if (input.driveKeyPressed) {
+    mergeInput();
+    const st = manual;
+    const held = st.throttle > 0 || st.brake > 0 || Math.abs(st.steer) > 0.01 || st.drift || !!touch?.active;
+    if (input.driveKeyPressed || touch?.engaged) {
       input.driveKeyPressed = false;
+      if (touch) touch.engaged = false;
       idleTime = 0;
       if (autopilotOn) setAutopilot(false);
     } else if (held) {
@@ -323,6 +337,8 @@ export async function startWorld(container: HTMLElement): Promise<World> {
     renderer.setSize(w, h);
     post?.setSize(w, h);
     camera.aspect = w / h;
+    // Portrait phones: widen the vertical FOV so the horizontal view stays usable.
+    chase.baseFov = w < h ? 62 + Math.min(20, (h / w - 1) * 24) : 62;
     camera.updateProjectionMatrix();
   }
   const onVisibility = () => {
@@ -333,6 +349,7 @@ export async function startWorld(container: HTMLElement): Promise<World> {
   };
   window.addEventListener('resize', onResize);
   document.addEventListener('visibilitychange', onVisibility);
+  onResize();
   raf = requestAnimationFrame(frame);
 
   return {
@@ -342,6 +359,7 @@ export async function startWorld(container: HTMLElement): Promise<World> {
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
       input.dispose();
+      touch?.dispose();
       todTween?.kill();
       window.removeEventListener('keydown', onKey);
       post?.dispose();

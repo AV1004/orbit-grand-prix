@@ -37,13 +37,13 @@ export class Hud {
         <div><span data-el="speed">0</span><small>km/h</small></div>
         <div class="hud-boost"><i data-el="boost"></i></div>
       </section>
-      <p class="hud-hint"><kbd>W A S D</kbd>/<kbd>↑←↓→</kbd> take the wheel · <kbd>Space</kbd> drift, release to boost · <kbd>R</kbd> reset · <kbd>N</kbd> night</p>
+      <p class="hud-hint" data-el="hint"><kbd>W A S D</kbd>/<kbd>↑←↓→</kbd> take the wheel · <kbd>Space</kbd> drift, release to boost · <kbd>R</kbd> reset · <kbd>N</kbd> night</p>
       <div class="hud-tools">
         <button type="button" class="hud-btn" data-el="auto" aria-pressed="true" title="The car drives itself until you press a drive key">
-          <span aria-hidden="true">⟳</span> <span data-el="autoLabel">Autopilot on</span>
+          <span aria-hidden="true">⟳</span> <span class="hud-btn-label" data-el="autoLabel">Autopilot on</span>
         </button>
         <button type="button" class="hud-btn" data-el="night" aria-pressed="false" title="Toggle night mode (N)">
-          <span aria-hidden="true" data-el="nightIcon">☾</span> <span data-el="nightLabel">Night</span>
+          <span aria-hidden="true" data-el="nightIcon">☾</span> <span class="hud-btn-label" data-el="nightLabel">Night</span>
         </button>
       </div>
       <div class="hud-toast" data-el="toast" role="status" aria-live="polite"></div>
@@ -64,6 +64,16 @@ export class Hud {
   setAutopilot(on: boolean): void {
     this.el.auto!.setAttribute('aria-pressed', String(on));
     this.el.autoLabel!.textContent = on ? 'Autopilot on' : 'Autopilot off';
+  }
+
+  /** Touch devices get a thumb-friendly hint instead of keyboard keys. */
+  setTouchMode(on: boolean): void {
+    this.root.classList.toggle('is-touch', on);
+    if (on) {
+      this.el.hint!.innerHTML = html`<b>Drag</b> on the left to drive · hold <b>DRIFT</b>, release to boost`;
+      // The hint fades after a while on small screens; it's still in the DOM for screen readers.
+      window.setTimeout(() => this.el.hint!.classList.add('faded'), 9000);
+    }
   }
 
   setNightMode(night: boolean): void {

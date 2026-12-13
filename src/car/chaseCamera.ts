@@ -24,6 +24,8 @@ const _look = new Vector3();
 const _heading = new Vector3();
 
 export class ChaseCamera {
+  /** Vertical FOV at rest. Raised on portrait screens so the road isn't a keyhole. */
+  baseFov = BASE_FOV;
   readonly up = new Vector3(0, 1, 0);
   /** Smoothed heading: the camera swings behind the car, it doesn't snap. */
   private readonly heading = new Vector3(0, 0, -1);
@@ -73,7 +75,7 @@ export class ChaseCamera {
     this.camera.up.copy(this.up);
     this.camera.lookAt(_look);
 
-    const targetFov = BASE_FOV + MAX_FOV_BOOST * clamp((speed - 15) / 27, 0, 1) + (car.boostTime > 0 ? 4 : 0);
+    const targetFov = this.baseFov + MAX_FOV_BOOST * clamp((speed - 15) / 27, 0, 1) + (car.boostTime > 0 ? 4 : 0);
     const fov = first ? targetFov : this.camera.fov + (targetFov - this.camera.fov) * damp(3, dt);
     if (Math.abs(fov - this.camera.fov) > 0.01) {
       this.camera.fov = fov;
