@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
+import { prerender } from './vite/prerender.ts';
 
-// boot.ts lazy-imports the 3D world, so three.js already lands in its own
-// chunk that the 2D page (Phase 4) never downloads.
+// boot.ts lazy-imports the 3D world, so three.js lands in its own chunk that
+// the 2D recruiter page never downloads.
 export default defineConfig({
-  build: { target: 'es2022', chunkSizeWarningLimit: 800 }, // app chunk is ~205 KB gzipped (three + postprocessing + gsap)
+  plugins: [prerender()],
+  build: { target: 'es2022', chunkSizeWarningLimit: 900 }, // 3D chunk ~240 KB gzipped (three + postprocessing + gsap)
 });

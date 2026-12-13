@@ -78,7 +78,7 @@ export const profile = {
   /** Resume "Objective" block. A condensed form of the bio. */
   summary:
     'Full stack developer with 3 years of production experience across healthcare, mobility, fintech and education. I build React front ends, Node.js / NestJS microservices and AWS backends, with deep experience in payment, clearinghouse, accounting and messaging integrations.',
-  photo: '/images/valay-placeholder.webp', // replaced in Phase 6
+  photo: '/images/valay-placeholder.svg', // replace with a real photo (see the checklist)
 } as const;
 
 export const contact = {
@@ -293,7 +293,7 @@ export const projects: Project[] = [
     tech: ['React', 'React Three Fiber', 'Three.js', 'Tailwind CSS', 'Node.js', 'Express', 'MongoDB', 'Stripe', 'JWT'],
     live: 'https://ecom-sphere.vercel.app',
     github: 'https://github.com/AV1004/EcomSphere',
-    images: ['/projects/econsphere.png'],
+    images: ['/projects/econsphere.webp'],
     featured: true,
     kind: 'personal',
   },
@@ -304,7 +304,7 @@ export const projects: Project[] = [
     description: 'A simple, intuitive tool to visually design and manage MongoDB schemas, so developers can create, edit and understand database structures with ease.',
     tech: ['React Router (SSR)', 'TypeScript', 'Tailwind CSS', 'Radix UI', 'Docker'],
     live: 'https://designschema.vercel.app',
-    images: [], // screenshot taken in Phase 4
+    images: [], // no screenshot yet: see the replace-me checklist
     featured: true,
     kind: 'personal',
   },
@@ -316,7 +316,7 @@ export const projects: Project[] = [
     tech: ['Next.js', 'React Three Fiber', 'Three.js', 'TypeScript'],
     live: 'https://cherry-fields-explorer.vercel.app',
     github: 'https://github.com/AV1004/Cherry-Fields-Explorer-',
-    images: ['/projects/metaverse.jpg'],
+    images: ['/projects/metaverse.webp'],
     featured: true,
     kind: 'personal',
   },
@@ -330,7 +330,7 @@ export const projects: Project[] = [
     tech: ['React', 'Material Tailwind', 'Node.js', 'Express', 'MongoDB', 'JWT', 'Nodemailer'],
     live: 'https://xyz-banking.vercel.app',
     github: 'https://github.com/AV1004/UPIBanking',
-    images: ['/projects/upiBanking.png'],
+    images: ['/projects/upiBanking.webp'],
     featured: false,
     kind: 'personal',
   },
@@ -342,7 +342,7 @@ export const projects: Project[] = [
     tech: ['React Three Fiber', 'Three.js', 'React'],
     live: 'https://av1004.github.io/SolarSystemFromR3F/',
     github: 'https://github.com/AV1004/SolarSystemFromR3F',
-    images: ['/projects/solarSystem.png'],
+    images: ['/projects/solarSystem.webp'],
     featured: false,
     kind: 'personal',
   },
@@ -354,7 +354,7 @@ export const projects: Project[] = [
     tech: ['React Three Fiber', 'Framer Motion', 'Tailwind CSS'],
     live: 'https://valay-tech-sphere.vercel.app',
     github: 'https://github.com/AV1004/ValayTechSphere',
-    images: ['/projects/ValayTechS.png'],
+    images: ['/projects/ValayTechS.webp'],
     featured: false,
     kind: 'personal',
   },
@@ -366,7 +366,7 @@ export const projects: Project[] = [
     tech: ['React', 'TanStack Query', 'React Router', 'Express', 'MongoDB'],
     live: 'https://social-events-portalfrontend-kucmphkr9.vercel.app',
     github: 'https://github.com/AV1004/Social_Events_Portal',
-    images: ['/projects/socialEvents.png'],
+    images: ['/projects/socialEvents.webp'],
     featured: false,
     kind: 'personal',
   },
@@ -378,7 +378,7 @@ export const projects: Project[] = [
     tech: ['React', 'Express'],
     live: 'https://react-food-frontend.vercel.app',
     github: 'https://github.com/AV1004/ReactFood',
-    images: ['/projects/reactFood.png'],
+    images: ['/projects/reactFood.webp'],
     featured: false,
     kind: 'personal',
   },
@@ -390,7 +390,7 @@ export const projects: Project[] = [
     tech: ['React', 'Framer Motion', 'React Router'],
     live: 'https://challenge-your-self.vercel.app',
     github: 'https://github.com/AV1004/Challenge_YourSelf',
-    images: ['/projects/challengeYS.png'],
+    images: ['/projects/challengeYS.webp'],
     featured: false,
     kind: 'personal',
   },
@@ -402,7 +402,7 @@ export const projects: Project[] = [
     tech: ['React'],
     live: 'https://av1004.github.io/Quiz_App/',
     github: 'https://github.com/AV1004/Quiz_App',
-    images: ['/projects/reactQuiz.png'],
+    images: ['/projects/reactQuiz.webp'],
     featured: false,
     kind: 'personal',
   },
@@ -414,7 +414,7 @@ export const projects: Project[] = [
     tech: ['React'],
     live: 'https://av1004.github.io/Investment_Calculator/',
     github: 'https://github.com/AV1004/Investment_Calculator',
-    images: ['/projects/investment.png'],
+    images: ['/projects/investment.webp'],
     featured: false,
     kind: 'personal',
   },
@@ -426,7 +426,7 @@ export const projects: Project[] = [
     tech: ['React'],
     live: 'https://av1004.github.io/Expense_Tracker_Web_App/',
     github: 'https://github.com/AV1004/Expense_Tracker_Web_App',
-    images: ['/projects/expenses.png'],
+    images: ['/projects/expenses.webp'],
     featured: false,
     kind: 'personal',
   },
@@ -438,7 +438,7 @@ export const projects: Project[] = [
     tech: ['Node.js', 'Express', 'EJS', 'MongoDB', 'Stripe'],
     live: undefined, // both old live URLs are dead
     github: 'https://github.com/AV1004/ShopByNodeJs',
-    images: ['/projects/urbanUtopia.png'],
+    images: ['/projects/urbanUtopia.webp'],
     featured: false,
     kind: 'personal',
   },
@@ -476,4 +476,15 @@ export const favourites = {
     { title: 'Plants vs. Zombies', motif: 'a cheerful sunflower and a garden lawn grid at sunset', palette: ['#2e4a1f', '#f7c948', '#8fd16a'] },
   ] satisfies Favourite[],
   food: ['All Indian food, especially Gujarati', 'Samosa, always samosa'],
+  /** Shown one at a time on the shack's chalkboard. General, well-established facts. */
+  facts: [
+    'Sunlight takes about 8 minutes and 20 seconds to reach Earth.',
+    'A day on Venus (one full spin) is longer than its year.',
+    'The International Space Station circles Earth roughly every 90 minutes.',
+    "Saturn's rings are made mostly of chunks of water ice.",
+    'Olympus Mons on Mars is about two and a half times as tall as Mount Everest.',
+    'A top F1 pit stop changes all four tyres in under two seconds.',
+    'An F1 car makes so much downforce that, in theory, it could drive upside down at speed.',
+    'F1 drivers can lose a few kilograms of body weight in sweat during a hot race.',
+  ],
 };

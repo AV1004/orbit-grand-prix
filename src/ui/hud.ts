@@ -7,6 +7,7 @@
  *   purple = new best for that sector, yellow = slower than your best.
  */
 import { formatLapTime, type LapEvent, type LapTimer } from '../world/lapTimer.ts';
+import { SECTIONS, type SectionId } from './sections.ts';
 
 const html = String.raw;
 
@@ -38,7 +39,18 @@ export class Hud {
         <div class="hud-boost"><i data-el="boost"></i></div>
       </section>
       <p class="hud-hint" data-el="hint"><kbd>W A S D</kbd>/<kbd>↑←↓→</kbd> take the wheel · <kbd>Space</kbd> drift, release to boost · <kbd>R</kbd> reset · <kbd>N</kbd> night</p>
+      <nav class="hud-menu" aria-label="Portfolio sections">
+        <button type="button" class="hud-btn hud-menu-toggle" data-el="menuToggle" aria-expanded="false" aria-controls="hud-menu-list">
+          <span aria-hidden="true">☰</span> <span class="hud-btn-label">Menu</span>
+        </button>
+        <ul id="hud-menu-list" data-el="menuList">
+          ${SECTIONS.map((s) => html`<li><button type="button" class="hud-menu-item" data-section="${s.id}">${s.label}</button></li>`).join('')}
+        </ul>
+      </nav>
       <div class="hud-tools">
+        <button type="button" class="hud-btn" data-el="recruiter" title="A fast, simple 2D version of this portfolio">
+          <span aria-hidden="true">▤</span> <span class="hud-btn-label">Recruiter mode</span>
+        </button>
         <button type="button" class="hud-btn" data-el="auto" aria-pressed="true" title="The car drives itself until you press a drive key">
           <span aria-hidden="true">⟳</span> <span class="hud-btn-label" data-el="autoLabel">Autopilot on</span>
         </button>
@@ -52,7 +64,25 @@ export class Hud {
     this.root.querySelectorAll<HTMLElement>('[data-el]').forEach((n) => (this.el[n.dataset.el!] = n));
     this.el.night!.addEventListener('click', () => this.onNightToggle?.());
     this.el.auto!.addEventListener('click', () => this.onAutopilotToggle?.());
+    this.el.recruiter!.addEventListener('click', () => this.onRecruiter?.());
+    this.el.menuToggle!.addEventListener('click', () => this.setMenuOpen(this.el.menuToggle!.getAttribute('aria-expanded') !== 'true'));
+    this.el.menuList!.addEventListener('click', (e) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>('[data-section]')?.dataset.section as SectionId | undefined;
+      if (!id) return;
+      this.setMenuOpen(false);
+      this.onMenu?.(id);
+    });
     parent.appendChild(this.root);
+  }
+
+  /** A section was picked from the top menu. */
+  onMenu: ((id: SectionId) => void) | null = null;
+  /** The visitor asked for the 2D page. */
+  onRecruiter: (() => void) | null = null;
+
+  setMenuOpen(open: boolean): void {
+    this.el.menuToggle!.setAttribute('aria-expanded', String(open));
+    this.root.classList.toggle('menu-open', open);
   }
 
   /** Called when the visitor presses the night-mode button. */

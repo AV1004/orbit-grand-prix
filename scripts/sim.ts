@@ -12,6 +12,7 @@ import { getLayout } from '../src/world/layout.ts';
 import { isPitLane, PIT } from '../src/world/places.ts';
 import { ISLAND_DIR, MOUNTAIN_DIR, radiusAt } from '../src/world/terrain.ts';
 import { centerDir, lateralOffset, TRACK_LENGTH, uvFromDir } from '../src/world/track.ts';
+import { zoneDefs } from '../src/world/zones.ts';
 
 const DT = 1 / 120;
 const d = new Vector3();
@@ -152,6 +153,23 @@ check(escaped < 20, `drives out of the lagoon back to the track (${escaped.toFix
 
 // 7. The pit lane counts as track (no off-track drag), the grass beside it doesn't.
 check(isPitLane(0, (PIT.sInner + PIT.sOuter) / 2) && !isPitLane(0, PIT.sOuter - 3) && !isPitLane(1, -8), 'pit lane surface is recognised');
+
+// ---- zones: every ring's trigger area must have a spot the car can actually reach ----
+console.log('\n▶ zones are reachable');
+for (const z of zoneDefs()) {
+  const t1 = new Vector3(1, 0, 0).addScaledVector(z.up, -z.up.x).normalize();
+  const t2 = new Vector3().crossVectors(z.up, t1);
+  let free = 0;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const d = z.center.clone().addScaledVector(t1, Math.cos(a) * (z.trigger - 0.4)).addScaledVector(t2, Math.sin(a) * (z.trigger - 0.4)).normalize();
+    const p = d.clone().multiplyScalar(radiusAt(d) + 0.5);
+    const before = p.clone();
+    getLayout().colliders.resolve(p, new Vector3());
+    if (p.distanceTo(before) < 0.05) free++;
+  }
+  check(free >= 4, `${z.id}: ${free}/24 trigger spots are free of obstacles`);
+}
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

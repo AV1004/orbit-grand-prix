@@ -28,6 +28,9 @@ import { TouchControls } from '../car/touch.ts';
 import { createCarModel } from '../car/model.ts';
 import { type DriveInput, Vehicle } from '../car/vehicle.ts';
 import { Hud } from '../ui/hud.ts';
+import { Labels } from '../ui/labels.ts';
+import { Panel } from '../ui/panel.ts';
+import { SECTIONS, type SectionId, setAssetBase } from '../ui/sections.ts';
 import { detectTier, qualityFor } from '../utils/quality.ts';
 import { LapTimer } from './lapTimer.ts';
 import { Lighting } from './lighting.ts';
@@ -40,6 +43,8 @@ import { createStructures } from './structures.ts';
 import { lateralOffset, uvFromDir } from './track.ts';
 import { createTrack } from './trackMesh.ts';
 import { createWater } from './water.ts';
+import { RocketLaunch } from './launch.ts';
+import { createZones, type Moon } from './zones.ts';
 
 const PHYSICS_DT = 1 / 120;
 const AUTOPILOT_RESUME = 8; // seconds of no input before the autopilot drives again
@@ -48,9 +53,18 @@ const SPAWN_U = -0.06; // just behind the start line: first crossing starts lap 
 
 export interface World {
   dispose(): void;
+  openSection(id: SectionId): void;
 }
 
-export async function startWorld(container: HTMLElement): Promise<World> {
+export interface WorldOptions {
+  /** The visitor pressed "Recruiter mode". */
+  onRecruiterMode?: () => void;
+  /** The device can't keep up even at the lowest settings. */
+  onSlow?: () => void;
+}
+
+export async function startWorld(container: HTMLElement, opts: WorldOptions = {}): Promise<World> {
+  setAssetBase(import.meta.env.BASE_URL);
   // Models first (Phase 5 turns this into the full loading screen).
   const loading = document.createElement('p');
   loading.className = 'loading';
@@ -105,6 +119,9 @@ export async function startWorld(container: HTMLElement): Promise<World> {
   scene.add(createProps(quality, models));
   const structures = createStructures(models);
   scene.add(structures.group);
+  const zones = createZones();
+  scene.add(zones.group);
+  const launch = new RocketLaunch(structures.rocket);
   const lighting = new Lighting(scene, quality.shadowMapSize);
   const post = quality.post ? new Post(renderer, scene, camera, quality.msaa) : null;
 
@@ -147,6 +164,7 @@ export async function startWorld(container: HTMLElement): Promise<World> {
     lighting.setNight(n);
     sky.setNight(n);
     structures.setGlow(n);
+    zones.setNight(n);
     post?.setNight(n);
     const wu = water.material.uniforms;
     wu.uShallow!.value.set('#4fe0cf').lerp(NIGHT_SHALLOW, n);
@@ -182,6 +200,104 @@ export async function startWorld(container: HTMLElement): Promise<World> {
   };
   window.addEventListener('keydown', onKey);
 
+  // ---- sections: panels, labels, camera fly-to ------------------------------------
+  const panel = new Panel(container);
+  const labels = new Labels(container);
+  container.insertBefore(labels.root, hud.root); // labels sit under the HUD panels
+  /** While a panel is open the car rolls to a stop and the controls are ignored. */
+  let paused = false;
+  const insideZone = new Set<SectionId>();
+
+  /**
+   * Camera fly-to: `k` blends from the chase camera (0) to a fixed view (1).
+   * The path goes over the planet (slerp of the direction + a lift), never
+   * through it. `follow` re-aims the view every frame (moons, the rocket).
+   */
+  const fly = { k: 0, eye: new Vector3(), look: new Vector3(), up: new Vector3(0, 1, 0), follow: null as null | (() => void) };
+  let flyTween: gsap.core.Tween | null = null;
+  /** A helper camera: lookAt on a camera points −Z at the target, like the real one. */
+  const aim = new PerspectiveCamera();
+  const _from = new Vector3(), _to = new Vector3(), _look = new Vector3(), _right = new Vector3(), _q = new Quaternion(), _q0 = new Quaternion();
+  const flyTo = (eye: Vector3, look: Vector3, follow: null | (() => void) = null) => {
+    fly.eye.copy(eye);
+    fly.look.copy(look);
+    fly.up.copy(look).normalize();
+    fly.follow = follow;
+    flyTween?.kill();
+    flyTween = gsap.to(fly, { k: 1, duration: reducedMotion ? 0 : 1.8, ease: 'power2.inOut' });
+  };
+  const flyBack = () => {
+    flyTween?.kill();
+    flyTween = gsap.to(fly, { k: 0, duration: reducedMotion ? 0 : 1.3, ease: 'power2.inOut', onComplete: () => (fly.follow = null) });
+  };
+
+  const moonView = (m: Moon) => () => {
+    // Stand off from the moon on the planet side, a little above its orbit plane.
+    fly.look.copy(m.pos);
+    fly.eye.copy(m.pos).multiplyScalar(1 - 16 / m.pos.length()).addScaledVector(m.orbit.axis, 4);
+    fly.up.copy(m.pos).normalize();
+  };
+
+  function openSection(id: SectionId, o: { fly?: boolean; scrollTo?: string; moon?: Moon } = {}): void {
+    const zone = zones.zones.find((z) => z.id === id)!;
+    if (o.moon) flyTo(o.moon.pos, o.moon.pos, moonView(o.moon));
+    else if (o.fly) flyTo(zone.eye, zone.look);
+    paused = true;
+    input.enabled = false;
+    labels.enabled = false;
+    hud.setMenuOpen(false);
+    container.classList.add('panel-open');
+    panel.open(id, { scrollTo: o.scrollTo });
+  }
+  panel.onClose = () => {
+    paused = false;
+    input.enabled = true;
+    labels.enabled = true;
+    container.classList.remove('panel-open');
+    if (fly.k > 0 && !launch.running) flyBack();
+  };
+  panel.onLaunch = () => {
+    const pad = zones.zones.find((z) => z.id === 'contact')!;
+    fly.eye.copy(pad.eye);
+    flyTo(pad.eye, launch.worldPos, () => fly.look.copy(launch.worldPos));
+    paused = true;
+    labels.enabled = false;
+    hud.toast('3… 2… 1… Liftoff!', 3);
+    launch.start();
+  };
+  launch.onLanded = () => {
+    paused = false;
+    labels.enabled = true;
+    flyBack();
+    hud.toast('Touchdown! Ping me anytime 👋', 3);
+  };
+
+  for (const z of zones.zones) {
+    const meta = SECTIONS.find((s) => s.id === z.id)!;
+    labels.add({
+      key: z.id,
+      text: meta.label,
+      sub: meta.place,
+      className: `label-zone label-${z.id}`,
+      at: z.labelAt,
+      maxDistance: z.id === 'skills' || z.id === 'contact' ? 110 : 75,
+      onClick: () => openSection(z.id, { fly: true }),
+    });
+  }
+  for (const m of zones.moons) {
+    labels.add({
+      key: m.project.id,
+      text: m.project.title,
+      sub: m.project.industry ?? 'Project',
+      className: 'label-moon',
+      at: m.pos,
+      maxDistance: 150,
+      onClick: () => openSection('projects', { scrollTo: `project-${m.project.id}`, moon: m }),
+    });
+  }
+  hud.onMenu = (id) => openSection(id, { fly: true });
+  hud.onRecruiter = () => opts.onRecruiterMode?.();
+
   // ---- loop -------------------------------------------------------------------
   const clock = new Timer();
   clock.connect(document); // ignores time spent in a hidden tab
@@ -196,7 +312,9 @@ export async function startWorld(container: HTMLElement): Promise<World> {
     prevPos.copy(car.pos);
     prevQuat.copy(curQuat);
 
-    const drive = autopilotOn ? autopilot(car) : manual;
+    const drive = paused
+      ? { throttle: 0, brake: car.forwardSpeed > 0.3 ? 1 : 0, steer: 0, drift: false }
+      : autopilotOn ? autopilot(car) : manual;
     car.step(PHYSICS_DT, drive);
     car.getQuaternion(curQuat);
 
@@ -229,7 +347,8 @@ export async function startWorld(container: HTMLElement): Promise<World> {
     input.honkRequested = false; // honk arrives with audio in Phase 5
 
     mergeInput();
-    const st = manual;
+    if (paused) { input.driveKeyPressed = false; if (touch) touch.engaged = false; }
+    const st = paused ? { throttle: 0, brake: 0, steer: 0, drift: false } : manual;
     const held = st.throttle > 0 || st.brake > 0 || Math.abs(st.steer) > 0.01 || st.drift || !!touch?.active;
     if (input.driveKeyPressed || touch?.engaged) {
       input.driveKeyPressed = false;
@@ -267,8 +386,34 @@ export async function startWorld(container: HTMLElement): Promise<World> {
     model.hubs.forEach((h, i) => (h.position.y = -0.04 + (car.compression[i] ?? 0) * 0.6));
 
     chase.update(dt, car, renderPos);
-    lighting.update(dt, renderPos, chase.up);
     let skyUp = chase.up;
+    if (fly.k > 0.0001) {
+      fly.follow?.();
+      const k = fly.k;
+      // Position: slerp the direction around the planet, lerp the radius, lift mid-way.
+      _from.copy(camera.position);
+      const r0 = _from.length(), r1 = fly.eye.length();
+      const ang = _from.angleTo(fly.eye);
+      _to.copy(_from).normalize();
+      _q0.setFromUnitVectors(_to, _to.clone().copy(fly.eye).normalize());
+      _q.identity().slerp(_q0, k);
+      camera.position.copy(_to.applyQuaternion(_q)).multiplyScalar(r0 + (r1 - r0) * k + Math.sin(Math.PI * k) * ang * 40);
+      // Orientation: blend the chase view into a look-at of the target, aimed
+      // from the blended position so the target stays centred.
+      aim.position.copy(camera.position);
+      aim.up.copy(fly.up);
+      _look.copy(fly.look);
+      if (panel.isOpen && container.clientWidth > 720) {
+        // The panel covers the right side: aim right of the target so it sits on the left.
+        _right.subVectors(fly.look, camera.position).cross(fly.up).normalize();
+        _look.addScaledVector(_right, camera.position.distanceTo(fly.look) * 0.32);
+      }
+      aim.lookAt(_look);
+      camera.quaternion.slerp(aim.quaternion, Math.min(1, k * 1.4));
+      skyUp = _from.copy(camera.position).normalize();
+    }
+    const focus = fly.k > 0.5 ? (launch.running ? launch.worldPos : fly.look) : renderPos;
+    lighting.update(dt, focus, fly.k > 0.5 ? focus.clone().normalize() : chase.up);
     if (overview !== null) {
       // ?overview=<azimuth>,<elevation>[,distance] in radians
       const [az = 0, el = 0.35, dist = 200] = overview.split(',').map(Number);
@@ -290,6 +435,19 @@ export async function startWorld(container: HTMLElement): Promise<World> {
     wu.uAmbient!.value.copy(lighting.hemi.color).multiplyScalar(lighting.hemi.intensity * 0.5);
     wu.uSky!.value.copy(sky.horizon);
     structures.update(elapsed);
+    launch.update(dt, elapsed);
+    zones.update(elapsed, panel.current);
+    labels.update(camera, container.clientWidth, container.clientHeight);
+
+    // Drive into a ring → open its panel (once per visit to the ring).
+    if (!panel.isOpen && !launch.running) {
+      for (const z of zones.zones) {
+        const inside = renderPos.distanceTo(z.center) < z.trigger;
+        if (inside && !insideZone.has(z.id)) openSection(z.id);
+        if (inside) insideZone.add(z.id);
+        else insideZone.delete(z.id);
+      }
+    }
 
     const boostLevel = car.boostTime > 0 ? 1 : Math.min(1, car.driftCharge / 2.5);
     hud.update(dt, timer, car.speed, boostLevel);
@@ -305,6 +463,7 @@ export async function startWorld(container: HTMLElement): Promise<World> {
         wdFrames = 0;
         wdTime = 0;
         if (avg < 40 && post?.enabled) post.disable();
+        else if (avg < 18 && pixelRatio <= 1 && elapsed > 12) opts.onSlow?.();
         else if (avg < 28 && pixelRatio > 1) {
           pixelRatio = 1;
           renderer.setPixelRatio(1);
@@ -352,6 +511,10 @@ export async function startWorld(container: HTMLElement): Promise<World> {
   onResize();
   raf = requestAnimationFrame(frame);
 
+  // Deep link: /#projects opens that section once the world is up.
+  const hash = location.hash.slice(1) as SectionId;
+  if (SECTIONS.some((s) => s.id === hash)) window.setTimeout(() => openSection(hash, { fly: true }), 600);
+
   return {
     dispose() {
       cancelAnimationFrame(raf);
@@ -359,6 +522,9 @@ export async function startWorld(container: HTMLElement): Promise<World> {
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
       input.dispose();
+      flyTween?.kill();
+      panel.root.remove();
+      labels.dispose();
       touch?.dispose();
       todTween?.kill();
       window.removeEventListener('keydown', onKey);
@@ -377,6 +543,7 @@ export async function startWorld(container: HTMLElement): Promise<World> {
       renderer.domElement.remove();
       hud.root.remove();
     },
+    openSection: (id) => openSection(id, { fly: true }),
   };
 }
 

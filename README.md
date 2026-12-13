@@ -28,11 +28,33 @@ The car starts on **autopilot** and tours the circuit by itself. Any drive key t
 
 <kbd>W A S D</kbd> / arrows to drive, <kbd>Space</kbd> to drift (release to boost), <kbd>R</kbd> to reset, <kbd>N</kbd> to toggle night mode.
 
+### Sections
+
+Glowing rings on the planet open the portfolio panels. Drive into one, click its floating label, or use the top menu (the camera flies there):
+
+| Place | Section |
+|---|---|
+| Pit garage | About |
+| Pit wall timing screens | Experience (timing-board style) |
+| Moons (one per featured project) + ring between the grandstands | Projects |
+| Summit observatory | Skills (constellations) |
+| Beach shack | My Shelf (original posters, food stall, F1 & space facts) |
+| Launch pad | Contact (press **Launch**) |
+
+### Recruiter mode (2D)
+
+`vite/prerender.ts` bakes a complete, accessible 2D portfolio into `index.html` at build time, from the same `src/content/portfolio.ts`. It is what crawlers, no-JS and no-WebGL visitors get, and three.js is never downloaded in this mode.
+
+- `?mode=2d` / `?mode=3d` force a mode (shareable); the visitor's last choice is remembered.
+- The 3D world falls back to 2D automatically without WebGL 2, with Data Saver on, on low-memory / low-core devices, or if it keeps running under ~18 fps.
+- `/#projects` (or any section id) opens that section directly.
+
 ### Debug URLs
 
 - `?debug`: FPS, draw calls and car state
 - `?manual`: start with autopilot off (and never resume it automatically)
 - `?night`: start in night mode
+- `?touch`: show the touch controls on desktop
 - `?quality=high|medium|low`: force a quality tier (disables the FPS watchdog)
 - `?overview=<azimuth>,<elevation>[,<distance>]`: view the whole planet from space
 
@@ -42,7 +64,8 @@ The car starts on **autopilot** and tours the circuit by itself. Any drive key t
 src/content/portfolio.ts   all site + resume content (single source of truth)
 src/world/                 planet, terrain, track, lighting, sky, lap timer, app loop
 src/car/                   vehicle physics, model, input, chase camera, autopilot
-src/ui/                    HUD
+src/ui/                    HUD, panels, labels, section renderers (shared by 2D and 3D), posters
+vite/prerender.ts          bakes the 2D recruiter page into index.html
 src/utils/                 noise and maths helpers
 scripts/                   resume generator, headless physics sim
 public/models/             baked GLB models (generated, see below)
