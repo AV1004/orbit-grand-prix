@@ -9,9 +9,10 @@
  * physics states, so motion is smooth on 60 Hz and 144 Hz screens alike
  * without speeding the simulation up or down.
  */
+import { gsap } from 'gsap';
 import {
   ACESFilmicToneMapping,
-  PCFShadowMap,
+  Color,
   PerspectiveCamera,
   Quaternion,
   Scene,
@@ -26,14 +27,20 @@ import { KeyboardInput } from '../car/input.ts';
 import { createCarModel } from '../car/model.ts';
 import { Vehicle } from '../car/vehicle.ts';
 import { Hud } from '../ui/hud.ts';
+import { detectTier, qualityFor } from '../utils/quality.ts';
 import { LapTimer } from './lapTimer.ts';
 import { Lighting } from './lighting.ts';
-import { createPlanet, createSea } from './planet.ts';
-import { applySky, createStarfield } from './sky.ts';
+import { createPlanet } from './planet.ts';
+import { Post } from './post.ts';
+import { createProps } from './props.ts';
+import { Sky } from './sky.ts';
+import { createStructures } from './structures.ts';
 import { lateralOffset, uvFromDir } from './track.ts';
 import { createTrack } from './trackMesh.ts';
+import { createWater } from './water.ts';
 
 const PHYSICS_DT = 1 / 120;
+const AUTOPILOT_RESUME = 8; // seconds of no input before the autopilot drives again
 const MAX_STEPS_PER_FRAME = 8; // after a long stall, don't try to catch up forever
 const SPAWN_U = -0.06; // just behind the start line: first crossing starts lap 1
 
@@ -44,32 +51,51 @@ export interface World {
 export function startWorld(container: HTMLElement): World {
   const params = new URLSearchParams(location.search);
   const debug = params.has('debug');
-  const useAutopilot = params.has('autopilot');
+  /**
+   * Autopilot is ON by default: the car tours the circuit by itself. Any
+   * drive key takes over; after AUTOPILOT_RESUME seconds without input the
+   * autopilot takes back the wheel. ?manual starts with it off.
+   */
+  let autopilotOn = !params.has('manual');
+  let idleTime = 0;
   /** Debug: look at the whole planet from space (Phase 5 turns this into the intro). */
   const overview = params.get('overview');
   const isMobile = matchMedia('(pointer: coarse)').matches;
 
+  const quality = qualityFor(detectTier());
+  /** An explicit ?quality= means "I chose this": the FPS watchdog stays out of the way. */
+  const watchdog = !params.has('quality');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   // ---- renderer ---------------------------------------------------------------
-  const renderer = new WebGLRenderer({ antialias: window.devicePixelRatio < 2, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
+  const renderer = new WebGLRenderer({
+    antialias: !quality.post && window.devicePixelRatio < 2,
+    powerPreference: 'high-performance',
+  });
+  let pixelRatio = Math.min(window.devicePixelRatio, quality.maxPixelRatio, isMobile ? 1.5 : 2);
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
+  Lighting.configure(renderer, quality.softShadows);
   renderer.domElement.className = 'world-canvas';
   container.appendChild(renderer.domElement);
 
   // ---- scene ------------------------------------------------------------------
   const scene = new Scene();
-  applySky(scene);
   const camera = new PerspectiveCamera(62, container.clientWidth / container.clientHeight, 0.1, 2500);
-  scene.add(createStarfield());
-  scene.add(createPlanet(isMobile ? 44 : 56));
-  scene.add(createSea());
+  const sky = new Sky(pixelRatio);
+  scene.add(sky.group);
+  scene.add(createPlanet(quality.planetDetail));
+  const water = createWater();
+  scene.add(water.mesh);
   scene.add(createTrack());
-  const lighting = new Lighting(scene, isMobile ? 1024 : 2048);
+  scene.add(createProps(quality));
+  const structures = createStructures();
+  scene.add(structures.group);
+  const lighting = new Lighting(scene, quality.shadowMapSize);
+  const post = quality.post ? new Post(renderer, scene, camera, quality.msaa) : null;
 
   // ---- car --------------------------------------------------------------------
   const car = new Vehicle();
@@ -92,18 +118,63 @@ export function startWorld(container: HTMLElement): World {
 
   chase.snap(car, car.pos);
 
+  // ---- golden hour ⇄ night ---------------------------------------------------------
+  const tod = { n: 0 };
+  let nightTarget = params.has('night') || readFlag('ogp.night');
+  const applyNight = (n: number) => {
+    lighting.setNight(n);
+    sky.setNight(n);
+    structures.setGlow(n);
+    post?.setNight(n);
+    const wu = water.material.uniforms;
+    wu.uShallow!.value.set('#4fe0cf').lerp(NIGHT_SHALLOW, n);
+    wu.uDeep!.value.set('#1d6aa8').lerp(NIGHT_DEEP, n);
+  };
+  tod.n = nightTarget ? 1 : 0;
+  applyNight(tod.n);
+  hud.setNightMode(nightTarget);
+  let todTween: gsap.core.Tween | null = null;
+  const toggleNight = () => {
+    nightTarget = !nightTarget;
+    writeFlag('ogp.night', nightTarget);
+    hud.setNightMode(nightTarget);
+    todTween?.kill();
+    todTween = gsap.to(tod, {
+      n: nightTarget ? 1 : 0,
+      duration: reducedMotion ? 0.01 : 2.2,
+      ease: 'sine.inOut',
+      onUpdate: () => applyNight(tod.n),
+    });
+  };
+  hud.onNightToggle = toggleNight;
+
+  function setAutopilot(on: boolean): void {
+    autopilotOn = on;
+    idleTime = 0;
+    hud.setAutopilot(on);
+  }
+  hud.setAutopilot(autopilotOn);
+  hud.onAutopilotToggle = () => setAutopilot(!autopilotOn);
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code === 'KeyN' && !e.repeat && !(e.target instanceof HTMLInputElement)) toggleNight();
+  };
+  window.addEventListener('keydown', onKey);
+
   // ---- loop -------------------------------------------------------------------
   const clock = new Timer();
   clock.connect(document); // ignores time spent in a hidden tab
   let accumulator = 0;
   let frames = 0, fpsTime = 0, fps = 0;
   let raf = 0;
+  let elapsed = 0;
+  // FPS watchdog: after a warm-up, step down if the device can't keep up.
+  let wdFrames = 0, wdTime = 0;
 
   function physicsStep(): void {
     prevPos.copy(car.pos);
     prevQuat.copy(curQuat);
 
-    const drive = useAutopilot ? autopilot(car) : input.state;
+    const drive = autopilotOn ? autopilot(car) : input.state;
     car.step(PHYSICS_DT, drive);
     car.getQuaternion(curQuat);
 
@@ -135,6 +206,16 @@ export function startWorld(container: HTMLElement): World {
     }
     input.honkRequested = false; // honk arrives with audio in Phase 5
 
+    const st = input.state;
+    const touching = st.throttle > 0 || st.brake > 0 || st.steer !== 0 || st.drift;
+    if (touching) {
+      idleTime = 0;
+      if (autopilotOn) setAutopilot(false);
+    } else if (!autopilotOn && !params.has('manual')) {
+      idleTime += dt;
+      if (idleTime > AUTOPILOT_RESUME) setAutopilot(true);
+    }
+
     accumulator += dt;
     let steps = 0;
     while (accumulator >= PHYSICS_DT && steps < MAX_STEPS_PER_FRAME) {
@@ -160,19 +241,51 @@ export function startWorld(container: HTMLElement): World {
 
     chase.update(dt, car, renderPos);
     lighting.update(dt, renderPos, chase.up);
+    let skyUp = chase.up;
     if (overview !== null) {
-      // ?overview=<azimuth>,<elevation> in radians
-      const [az = 0, el = 0.35] = overview.split(',').map(Number);
-      camera.position.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).multiplyScalar(200);
+      // ?overview=<azimuth>,<elevation>[,distance] in radians
+      const [az = 0, el = 0.35, dist = 200] = overview.split(',').map(Number);
+      camera.position.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).multiplyScalar(dist);
       camera.up.set(0, 1, 0);
       camera.lookAt(0, 0, 0);
-      lighting.update(1, camera.position.clone().setLength(60), camera.position.clone().normalize());
+      skyUp = camera.position.clone().normalize();
+      // Light the side we're looking at, from the upper left.
+      const side = new Vector3(-1, 0.6, 0).applyQuaternion(camera.quaternion).normalize();
+      lighting.update(1, camera.position.clone().setLength(60), skyUp.clone().lerp(side, 0.8).normalize());
     }
+
+    elapsed += dt;
+    sky.update(elapsed, camera, skyUp, lighting.sunDir);
+    const wu = water.material.uniforms;
+    wu.uTime!.value = elapsed;
+    wu.uSunDir!.value.copy(lighting.sunDir);
+    wu.uSunColor!.value.copy(lighting.sun.color).multiplyScalar(lighting.sun.intensity * 0.32);
+    wu.uAmbient!.value.copy(lighting.hemi.color).multiplyScalar(lighting.hemi.intensity * 0.5);
+    wu.uSky!.value.copy(sky.horizon);
+    structures.update(elapsed);
 
     const boostLevel = car.boostTime > 0 ? 1 : Math.min(1, car.driftCharge / 2.5);
     hud.update(dt, timer, car.speed, boostLevel);
 
-    renderer.render(scene, camera);
+    if (post?.enabled) post.render(dt);
+    else renderer.render(scene, camera);
+
+    if (watchdog && elapsed > 4) {
+      wdFrames++;
+      wdTime += dt;
+      if (wdTime >= 2.5) {
+        const avg = wdFrames / wdTime;
+        wdFrames = 0;
+        wdTime = 0;
+        if (avg < 40 && post?.enabled) post.disable();
+        else if (avg < 28 && pixelRatio > 1) {
+          pixelRatio = 1;
+          renderer.setPixelRatio(1);
+          sky.setPixelRatio(1);
+          onResize();
+        }
+      }
+    }
 
     if (debug) {
       frames++;
@@ -184,7 +297,7 @@ export function startWorld(container: HTMLElement): World {
         dir.copy(car.pos).normalize();
         const { u } = uvFromDir(dir);
         hud.setDebug(
-          `${fps.toFixed(0)} fps · ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris\n` +
+          `${quality.tier}${post?.enabled ? '+post' : ''} · ${fps.toFixed(0)} fps · ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris\n` +
           `u ${u.toFixed(3)} · lat ${lateralOffset(dir).toFixed(2)} · ${car.grounded ? 'ground' : 'air'}${car.onKerb ? ' · kerb' : ''}${car.drifting ? ' · drift' : ''}`,
         );
       }
@@ -192,12 +305,13 @@ export function startWorld(container: HTMLElement): World {
   }
 
   // ---- resize & visibility ------------------------------------------------------
-  const onResize = () => {
+  function onResize(): void {
     const w = container.clientWidth, h = container.clientHeight;
     renderer.setSize(w, h);
+    post?.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-  };
+  }
   const onVisibility = () => {
     if (document.hidden) cancelAnimationFrame(raf);
     else {
@@ -215,17 +329,35 @@ export function startWorld(container: HTMLElement): World {
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
       input.dispose();
+      todTween?.kill();
+      window.removeEventListener('keydown', onKey);
+      post?.dispose();
+      type Disposable = { dispose(): void };
+      type Mat = Disposable & { map?: Disposable | null };
       scene.traverse((o) => {
-        const m = o as { geometry?: { dispose(): void }; material?: { dispose(): void } | { dispose(): void }[] };
+        const m = o as { geometry?: Disposable; material?: Mat | Mat[] };
         m.geometry?.dispose();
-        if (Array.isArray(m.material)) m.material.forEach((x) => x.dispose());
-        else m.material?.dispose();
+        for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) {
+          mat.map?.dispose();
+          mat.dispose();
+        }
       });
       renderer.dispose();
       renderer.domElement.remove();
       hud.root.remove();
     },
   };
+}
+
+const NIGHT_SHALLOW = new Color('#2f8f9a');
+const NIGHT_DEEP = new Color('#0f2d5a');
+
+function readFlag(key: string): boolean {
+  try { return localStorage.getItem(key) === '1'; } catch { return false; }
+}
+
+function writeFlag(key: string, on: boolean): void {
+  try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* storage blocked */ }
 }
 
 function safeStorage(): Storage | null {

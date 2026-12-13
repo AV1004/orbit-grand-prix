@@ -36,10 +36,12 @@ const N = new Vector3(0, 1, 0);
 
 // Centre-line harmonics: [amplitude (rad), frequency k, phase φ].
 // Tuned so the tightest corner has a radius of ~22 units: drift-able, not twitchy.
+// Phases are set so the circuit's straightest stretch (radius > 130) is
+// centred on the start line, where the pit lane and garages need it.
 const HARMONICS: ReadonlyArray<readonly [number, number, number]> = [
-  [0.17, 2, 0.4],
-  [0.075, 3, 1.3],
-  [0.04, 5, 2.2],
+  [0.17, 2, 2.895],
+  [0.075, 3, 1.901],
+  [0.04, 5, 5.296],
 ];
 
 export function centerV(u: number): number {
@@ -82,6 +84,11 @@ export function uvFromDir(d: Vector3): { u: number; v: number } {
  */
 export function lateralOffset(d: Vector3): number {
   const { u, v } = uvFromDir(d);
+  return lateralOffsetUV(u, v);
+}
+
+/** lateralOffset() for callers that already have (u, v). */
+export function lateralOffsetUV(u: number, v: number): number {
   const m = centerVPrime(u) / Math.max(0.2, Math.cos(v));
   return ((v - centerV(u)) * TRACK_RADIUS) / Math.sqrt(1 + m * m);
 }
@@ -106,6 +113,23 @@ export function centerTangent(u: number, out = new Vector3()): Vector3 {
     .addScaledVector(B, cv * cu - sv * su * dv)
     .addScaledVector(N, cv * dv)
     .normalize();
+}
+
+const _pc = new Vector3();
+const _pt = new Vector3();
+const _pl = new Vector3();
+
+/**
+ * World point on the track sphere at longitude u, signed lateral offset s
+ * (world units, + = left of travel = towards +N), lifted `lift` above it.
+ * Lateral steps follow the great circle through the centre point,
+ * perpendicular to the direction of travel: dir = normalize(c + L·tan(s/R)).
+ */
+export function trackPoint(u: number, s: number, lift: number, out = new Vector3()): Vector3 {
+  centerDir(u, _pc);
+  centerTangent(u, _pt);
+  _pl.crossVectors(_pc, _pt).normalize(); // left of travel
+  return out.copy(_pc).addScaledVector(_pl, Math.tan(s / TRACK_RADIUS)).normalize().multiplyScalar(TRACK_RADIUS + lift);
 }
 
 /** Lap length in world units (numerical arc length of the centre line). */

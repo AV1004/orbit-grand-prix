@@ -37,8 +37,12 @@
  */
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { clamp, damp } from '../utils/noise.ts';
-import { centerDir, centerTangent, KERB_WIDTH, lateralOffset, TRACK_HALF_WIDTH, TRACK_RADIUS } from '../world/track.ts';
-import { radiusAt } from '../world/terrain.ts';
+import { getLayout } from '../world/layout.ts';
+import { isPitLane } from '../world/places.ts';
+import {
+  centerDir, centerTangent, KERB_WIDTH, lateralOffsetUV, PLANET_RADIUS, TRACK_HALF_WIDTH, TRACK_RADIUS, uvFromDir,
+} from '../world/track.ts';
+import { radiusAt, SEA_LEVEL } from '../world/terrain.ts';
 
 export interface DriveInput {
   throttle: number; // 0..1
@@ -62,6 +66,10 @@ const REVERSE_MAX = 10;
 const DRAG = 0.22; // per second, proportional to speed
 const OFFTRACK_DRAG = 1.1;
 const OFFTRACK_SPEED_FACTOR = 0.55;
+const WATER_DRAG = 1.6;
+const WATER_SPEED_FACTOR = 0.35;
+/** Wading starts when the ground is this far below the water surface. */
+const WATER_DEPTH = 0.3;
 const COAST_DECEL = 2.5;
 const GRIP = 10;
 const DRIFT_GRIP = 2.0;
@@ -100,7 +108,11 @@ export class Vehicle {
   grounded = false;
   onTrack = true;
   onKerb = false;
+  /** Driving through the lagoon (slow, splashy). */
+  inWater = false;
   drifting = false;
+  /** Speed of the hardest obstacle hit in the last step (0 = none). */
+  impact = 0;
   /** Forward speed (signed, world units/s). */
   forwardSpeed = 0;
   /** Seconds of drift charged towards a boost. */
@@ -176,9 +188,12 @@ export class Vehicle {
     const radialVel = this.vel.dot(_upG);
     this.grounded = altitude < 0.05 || (altitude < 0.35 && radialVel < 3);
 
-    const s = Math.abs(lateralOffset(_upG));
-    this.onTrack = s < TRACK_HALF_WIDTH + KERB_WIDTH;
+    const { u, v } = uvFromDir(_upG);
+    const sSigned = lateralOffsetUV(u, v);
+    const s = Math.abs(sSigned);
     this.onKerb = s > TRACK_HALF_WIDTH && s < TRACK_HALF_WIDTH + KERB_WIDTH;
+    this.onTrack = s < TRACK_HALF_WIDTH + KERB_WIDTH || isPitLane(u, sSigned);
+    this.inWater = groundSum / 4 < PLANET_RADIUS + SEA_LEVEL - WATER_DEPTH;
 
     // ---- gravity --------------------------------------------------------------
     this.vel.addScaledVector(_upG, -G * dt);
@@ -208,7 +223,8 @@ export class Vehicle {
       const boosting = this.boostTime > 0;
 
       // ---- longitudinal ---------------------------------------------------------
-      const maxSpeed = (boosting ? BOOST_SPEED : MAX_SPEED) * (this.onTrack ? 1 : OFFTRACK_SPEED_FACTOR);
+      const surfaceFactor = this.onTrack ? 1 : this.inWater ? WATER_SPEED_FACTOR : OFFTRACK_SPEED_FACTOR;
+      const maxSpeed = (boosting ? BOOST_SPEED : MAX_SPEED) * surfaceFactor;
       if (input.throttle > 0 && vf < maxSpeed) {
         vf = Math.min(maxSpeed, vf + (boosting ? BOOST_ACCEL : ACCEL) * input.throttle * dt);
       }
@@ -216,7 +232,7 @@ export class Vehicle {
         if (vf > 0.5) vf = Math.max(0, vf - BRAKE * input.brake * dt);
         else vf = Math.max(-REVERSE_MAX, vf - REVERSE_ACCEL * input.brake * dt);
       }
-      vf -= vf * (DRAG + (this.onTrack ? 0 : OFFTRACK_DRAG)) * dt;
+      vf -= vf * (DRAG + (this.onTrack ? 0 : OFFTRACK_DRAG) + (this.inWater ? WATER_DRAG : 0)) * dt;
       if (input.throttle === 0 && input.brake === 0) {
         vf = Math.sign(vf) * Math.max(0, Math.abs(vf) - COAST_DECEL * dt);
       }
@@ -247,6 +263,9 @@ export class Vehicle {
     // ---- integrate ------------------------------------------------------------------
     this.pos.addScaledVector(this.vel, dt);
     this.odometer += this.forwardSpeed * dt;
+
+    // ---- obstacles (trees, buildings, lamp posts) ------------------------------------
+    this.impact = getLayout().colliders.resolve(this.pos, this.vel);
 
     // ---- orientation ------------------------------------------------------------------
     // Grounded: roof follows the ground normal (fast). Airborne: level out to

@@ -37,12 +37,39 @@ export class Hud {
         <div><span data-el="speed">0</span><small>km/h</small></div>
         <div class="hud-boost"><i data-el="boost"></i></div>
       </section>
-      <p class="hud-hint"><kbd>W A S D</kbd>/<kbd>↑←↓→</kbd> drive · <kbd>Space</kbd> drift, release to boost · <kbd>R</kbd> reset</p>
+      <p class="hud-hint"><kbd>W A S D</kbd>/<kbd>↑←↓→</kbd> take the wheel · <kbd>Space</kbd> drift, release to boost · <kbd>R</kbd> reset · <kbd>N</kbd> night</p>
+      <div class="hud-tools">
+        <button type="button" class="hud-btn" data-el="auto" aria-pressed="true" title="The car drives itself until you press a drive key">
+          <span aria-hidden="true">⟳</span> <span data-el="autoLabel">Autopilot on</span>
+        </button>
+        <button type="button" class="hud-btn" data-el="night" aria-pressed="false" title="Toggle night mode (N)">
+          <span aria-hidden="true" data-el="nightIcon">☾</span> <span data-el="nightLabel">Night</span>
+        </button>
+      </div>
       <div class="hud-toast" data-el="toast" role="status" aria-live="polite"></div>
       <div class="hud-debug" data-el="debug" hidden></div>
     `;
     this.root.querySelectorAll<HTMLElement>('[data-el]').forEach((n) => (this.el[n.dataset.el!] = n));
+    this.el.night!.addEventListener('click', () => this.onNightToggle?.());
+    this.el.auto!.addEventListener('click', () => this.onAutopilotToggle?.());
     parent.appendChild(this.root);
+  }
+
+  /** Called when the visitor presses the night-mode button. */
+  onNightToggle: (() => void) | null = null;
+
+  /** Reflect the current mode on the toggle (label names the mode you'd switch TO). */
+  onAutopilotToggle: (() => void) | null = null;
+
+  setAutopilot(on: boolean): void {
+    this.el.auto!.setAttribute('aria-pressed', String(on));
+    this.el.autoLabel!.textContent = on ? 'Autopilot on' : 'Autopilot off';
+  }
+
+  setNightMode(night: boolean): void {
+    this.el.night!.setAttribute('aria-pressed', String(night));
+    this.el.nightIcon!.textContent = night ? '☀' : '☾';
+    this.el.nightLabel!.textContent = night ? 'Golden hour' : 'Night';
   }
 
   private set(key: string, value: string): void {

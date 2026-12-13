@@ -7,11 +7,15 @@ import { Vector3 } from 'three';
 import { autopilot } from '../src/car/autopilot.ts';
 import { NO_INPUT, Vehicle, type DriveInput } from '../src/car/vehicle.ts';
 import { LapTimer, formatLapTime } from '../src/world/lapTimer.ts';
-import { radiusAt } from '../src/world/terrain.ts';
-import { lateralOffset, TRACK_LENGTH, uvFromDir } from '../src/world/track.ts';
+import { CAR_RADIUS } from '../src/world/colliders.ts';
+import { getLayout } from '../src/world/layout.ts';
+import { isPitLane, PIT } from '../src/world/places.ts';
+import { ISLAND_DIR, MOUNTAIN_DIR, radiusAt } from '../src/world/terrain.ts';
+import { centerDir, lateralOffset, TRACK_LENGTH, uvFromDir } from '../src/world/track.ts';
 
 const DT = 1 / 120;
 const d = new Vector3();
+const tmp = new Vector3();
 let failures = 0;
 const check = (ok: boolean, msg: string) => {
   console.log(`${ok ? '  ✓' : '  ✗'} ${msg}`);
@@ -73,12 +77,81 @@ const c = run('Donuts + reverse, 30 s', 30, (_car, t) =>
 check(!c.nan, 'no NaNs under abuse');
 check(c.minGap > -0.3 && c.maxGap < 2.5, 'stays on the surface under abuse');
 
-// 4. Cross-country: point straight at the north (mountain side) and floor it.
+// 4. Cross-country: from past the plaza, point at the mountain and floor it.
 const e = run('Off-road climb, 40 s', 40, () => ({ throttle: 1, brake: 0, steer: 0, drift: false }), (car) => {
-  car.fwd.set(0, 1, 0).addScaledVector(car.up, -car.up.y).normalize();
+  car.resetToTrack(0.75);
+  car.fwd.copy(MOUNTAIN_DIR).addScaledVector(car.up, -MOUNTAIN_DIR.dot(car.up)).normalize();
 });
 check(!e.nan, 'no NaNs off-road');
 check(e.minGap > -0.3 && e.maxGap < 3, 'follows the terrain over the mountain');
+
+// 5. Obstacles: drive flat out into the grandstands (left of the start straight).
+const colliders = getLayout().colliders.all;
+let deepest = 0;
+let maxImpact = 0;
+const w = run('Into the grandstand, 8 s', 8, (car) => {
+  maxImpact = Math.max(maxImpact, car.impact);
+  for (const o of colliders) {
+    tmp.set(car.pos.x - o.x, car.pos.y - o.y, car.pos.z - o.z);
+    d.copy(car.pos).normalize();
+    tmp.addScaledVector(d, -tmp.dot(d));
+    deepest = Math.max(deepest, o.r + CAR_RADIUS - tmp.length());
+  }
+  return { throttle: 1, brake: 0, steer: 0, drift: false };
+}, (car) => {
+  car.resetToTrack(-0.1);
+  const left = tmp.crossVectors(car.up, car.fwd).normalize();
+  car.fwd.copy(left);
+});
+check(!w.nan, 'no NaNs against obstacles');
+check(maxImpact > 5, `hits the grandstand (impact ${maxImpact.toFixed(1)} u/s)`);
+check(deepest < 0.35, `never passes through an obstacle (deepest overlap ${deepest.toFixed(2)})`);
+
+// 6. Water: drive from the track across the lagoon to the island; wading is slow.
+let wet = 0;
+let reachedIsland = false;
+run('Across the lagoon, 25 s', 25, (car) => {
+  if (car.inWater) wet++;
+  d.copy(car.pos).normalize();
+  if (d.angleTo(ISLAND_DIR) < 0.1) reachedIsland = true;
+  return { throttle: 1, brake: 0, steer: 0, drift: false };
+}, (car) => {
+  car.resetToTrack(-2.0);
+  car.fwd.copy(ISLAND_DIR).addScaledVector(car.up, -ISLAND_DIR.dot(car.up)).normalize();
+});
+check(wet > 30, `wades through the water (${(wet / 120).toFixed(1)} s)`);
+check(reachedIsland, 'climbs out onto the island');
+
+let wadeMax = 0;
+run('Wading along the lagoon, 6 s', 6, (car, t) => {
+  if (t > 2 && car.inWater) wadeMax = Math.max(wadeMax, car.speed);
+  return { throttle: 1, brake: 0, steer: 0, drift: false };
+}, (car) => {
+  // In the deep ring, heading around it (tangent to the island).
+  const start = ISLAND_DIR.clone().lerp(centerDir(-2.0, tmp), 0.42).normalize();
+  car.pos.copy(start).multiplyScalar(radiusAt(start) + 0.55);
+  car.up.copy(start);
+  car.fwd.crossVectors(start, ISLAND_DIR).normalize();
+});
+check(wadeMax > 0 && wadeMax < 12, `wading is slow (max ${wadeMax.toFixed(1)} u/s)`);
+
+// 6b. …and you can always drive back out of the lagoon to the circuit.
+let escaped = Infinity;
+run('Out of the lagoon, 25 s', 25, (car, t) => {
+  d.copy(car.pos).normalize();
+  if (!car.inWater && Math.abs(lateralOffset(d)) < 12 && escaped === Infinity) escaped = t;
+  return { throttle: 1, brake: 0, steer: 0, drift: false };
+}, (car) => {
+  // Start in the water between the island and the shore, facing the track.
+  const start = ISLAND_DIR.clone().lerp(centerDir(-2.0, tmp), 0.45).normalize();
+  car.pos.copy(start).multiplyScalar(radiusAt(start) + 0.55);
+  car.up.copy(start);
+  car.fwd.copy(centerDir(-2.0, tmp)).addScaledVector(start, -tmp.dot(start)).normalize();
+});
+check(escaped < 20, `drives out of the lagoon back to the track (${escaped.toFixed(1)} s)`);
+
+// 7. The pit lane counts as track (no off-track drag), the grass beside it doesn't.
+check(isPitLane(0, (PIT.sInner + PIT.sOuter) / 2) && !isPitLane(0, PIT.sOuter - 3) && !isPitLane(1, -8), 'pit lane surface is recognised');
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
