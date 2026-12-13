@@ -1,7 +1,8 @@
 /**
  * Vegetation and rocks: one InstancedMesh per kind (6 draw calls for
- * ~2000 objects). Placements come from layout.ts, which the physics uses for
- * the tree and boulder colliders too.
+ * ~2000 objects). Trees and rocks are Blender models with baked soft light;
+ * grass and flowers are tiny code-built tufts. Placements come from
+ * layout.ts, which the physics uses for the tree and boulder colliders too.
  */
 import {
   BufferGeometry,
@@ -16,67 +17,12 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { mulberry32 } from '../utils/noise.ts';
 import type { Quality } from '../utils/quality.ts';
 import { MeshBuilder, T } from './geo.ts';
+import type { Models } from './assets.ts';
 import { getLayout, type Placement } from './layout.ts';
 
 const I = new Matrix4();
-
-function pineGeometry(snowy: boolean): BufferGeometry {
-  const b = new MeshBuilder();
-  b.add(new CylinderGeometry(0.13, 0.18, 1.0, 5), '#7a5236', I, T(0, 0.45));
-  const greens = snowy ? ['#3c7550', '#447d57', '#eef3f8'] : ['#3d7a48', '#47884f', '#529457'];
-  b.add(new ConeGeometry(1.05, 1.6, 7), greens[0]!, I, T(0, 1.45));
-  b.add(new ConeGeometry(0.82, 1.35, 7), greens[1]!, I, T(0, 2.2, 0, 0, 0.4));
-  b.add(new ConeGeometry(0.56, 1.15, 7), greens[2]!, I, T(0, 2.9, 0, 0, 0.9));
-  if (snowy) b.add(new ConeGeometry(0.86, 0.35, 7), '#f3f6fa', I, T(0, 2.0, 0, 0, 0.4)); // snow on the lower tier
-  return b.build();
-}
-
-function palmGeometry(): BufferGeometry {
-  const b = new MeshBuilder();
-  // Curved trunk: stacked, tapering segments that lean further as they rise.
-  let x = 0, y = 0, lean = 0;
-  for (let i = 0; i < 6; i++) {
-    const h = 0.75;
-    lean += 0.07;
-    const r = 0.2 - i * 0.017;
-    b.add(new CylinderGeometry(r * 0.9, r, h, 6), i % 2 ? '#a17b53' : '#8f6a46', I, T(x, y + h / 2, 0, 0, 0, -lean));
-    x += Math.sin(lean) * h;
-    y += Math.cos(lean) * h;
-  }
-  // Fronds: flattened, drooping cones around the crown.
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * Math.PI * 2;
-    const frond = new ConeGeometry(0.32, 2.4, 4);
-    frond.translate(0, 1.2, 0); // pivot at the base
-    frond.scale(1, 1, 0.3);
-    b.add(frond, k % 2 ? '#4fae5a' : '#3f9a4c', I, T(x, y, 0, 0, a, 0).multiply(T(0, 0, 0, 1.25 + (k % 3) * 0.12, 0, 0)));
-  }
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI * 2;
-    b.add(new IcosahedronGeometry(0.13, 0), '#6b4a2b', I, T(x + Math.cos(a) * 0.18, y - 0.15, Math.sin(a) * 0.18));
-  }
-  return b.build();
-}
-
-function rockGeometry(): BufferGeometry {
-  const g = new IcosahedronGeometry(0.8, 0);
-  const pos = g.getAttribute('position');
-  const rand = mulberry32(5);
-  // Same jitter for vertices at the same location, so the rock stays closed.
-  const seen = new Map<string, number>();
-  for (let i = 0; i < pos.count; i++) {
-    const k = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
-    let f = seen.get(k);
-    if (f === undefined) seen.set(k, (f = 0.75 + rand() * 0.45));
-    pos.setXYZ(i, pos.getX(i) * f, pos.getY(i) * f * 0.7, pos.getZ(i) * f);
-  }
-  const b = new MeshBuilder();
-  b.add(g, '#ffffff', I);
-  return b.build();
-}
 
 function tuftGeometry(): BufferGeometry {
   const b = new MeshBuilder();
@@ -137,22 +83,27 @@ function instanced(geo: BufferGeometry, mat: MeshStandardMaterial, list: Placeme
   return mesh;
 }
 
-export function createProps(quality: Quality): Group {
+export function createProps(quality: Quality, models: Models): Group {
   const layout = getLayout();
   const group = new Group();
   group.name = 'props';
   const mat = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
+  const model = (name: 'pine' | 'pine-snowy' | 'palm' | 'rock') => {
+    const p = models.part(name);
+    return { geo: p.geometry, mat: p.material as MeshStandardMaterial };
+  };
+  const pineM = model('pine'), snowyM = model('pine-snowy'), palmM = model('palm'), rockM = model('rock');
 
   const pines = layout.pines.filter((p) => p.variant < 0.5);
   const snowy = layout.pines.filter((p) => p.variant >= 0.5);
-  group.add(instanced(pineGeometry(false), mat, pines, { shadow: true, name: 'pines' }));
-  group.add(instanced(pineGeometry(true), mat, snowy, { shadow: true, name: 'pines-snowy' }));
-  group.add(instanced(palmGeometry(), mat, layout.palms, { shadow: true, name: 'palms' }));
+  group.add(instanced(pineM.geo, pineM.mat, pines, { shadow: true, name: 'pines' }));
+  group.add(instanced(snowyM.geo, snowyM.mat, snowy, { shadow: true, name: 'pines-snowy' }));
+  group.add(instanced(palmM.geo, palmM.mat, layout.palms, { shadow: true, name: 'palms' }));
 
   // Rocks: big ones always (they're obstacles), small ones by quality.
   const rockColors = [new Color('#a09486'), new Color('#8e8a94'), new Color('#b3a795')];
   const rocks = layout.rocks.filter((r, i) => r.scale > 0.75 || (i * 0.618) % 1 < quality.pebbleDensity);
-  group.add(instanced(rockGeometry(), mat, rocks, {
+  group.add(instanced(rockM.geo, rockM.mat, rocks, {
     shadow: true,
     name: 'rocks',
     color: (p, c) => c.copy(rockColors[Math.floor(p.variant * 3)]!).multiplyScalar(0.9 + p.variant * 0.15),

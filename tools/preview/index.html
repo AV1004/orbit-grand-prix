@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Dev-only model viewer: `npm run dev`, then open /tools/preview/?m=car (not part of the build). -->
+<html><head><meta charset="utf-8"><title>Model preview</title>
+<style>html,body{margin:0;height:100%;background:#2a2440;overflow:hidden}</style></head>
+<body><script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const names = (q.get('m') || 'car').split(',');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#e9b98a');
+scene.add(new THREE.HemisphereLight('#ffe2bd', '#4a3b5c', 1.1));
+const sun = new THREE.DirectionalLight('#ffcf94', 3.2); sun.position.set(-8, 6, 10); sun.castShadow = true;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -20; sun.shadow.camera.right = sun.shadow.camera.top = 20; sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: '#9ccb69' }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 500);
+const loader = new GLTFLoader();
+let x = 0; const box = new THREE.Box3();
+for (const n of names) {
+  const g = await loader.loadAsync(`/models/${n}.glb`);
+  g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+  box.setFromObject(g.scene);
+  g.scene.position.x = x - box.min.x; g.scene.position.y = -box.min.y;
+  x += box.max.x - box.min.x + 1; scene.add(g.scene);
+}
+box.setFromObject(scene.children.at(-1)); const all = new THREE.Box3();
+scene.traverse((o) => { if (o.isMesh && o !== ground) all.expandByObject(o); });
+const c = all.getCenter(new THREE.Vector3()), s = all.getSize(new THREE.Vector3()).length();
+const az = Number(q.get('az') ?? 0.7), el = Number(q.get('el') ?? 0.35);
+cam.position.set(c.x + Math.sin(az) * s * 1.1, c.y + Math.sin(el) * s, c.z + Math.cos(az) * s * 1.1); cam.lookAt(c);
+renderer.render(scene, cam); window.ready = true;
+</script></body></html>

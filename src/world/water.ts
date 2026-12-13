@@ -7,8 +7,8 @@
  * computed once from the same terrain function the physics uses. The
  * shader turns depth into colour: turquoise shallows → deep blue, plus a
  * foam band where the depth reaches zero (the shoreline), which wobbles
- * with time. Gentle waves move the vertices; facet normals come from screen
- * derivatives, so the water stays low-poly and glints face by face.
+ * with time. Gentle waves move the vertices;
+ * procedural ripples perturb a smooth normal, so the sun glitters on it.
  */
 import {
   BufferAttribute,
@@ -53,10 +53,18 @@ const fragmentShader = /* glsl */ `
   varying float vDepth;
   varying vec3 vWorld;
   void main() {
-    // Flat facet normal from screen-space derivatives.
-    vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+    // Smooth surface with small moving ripples (a cheap procedural normal map).
     vec3 up = normalize(vWorld);
-    if (dot(n, up) < 0.0) n = -n;
+    vec3 w = vWorld * 1.7;
+    vec3 ripple = vec3(
+      sin(w.y * 1.3 + uTime * 1.7) + sin(w.z * 2.1 - uTime * 1.2),
+      sin(w.z * 1.5 + uTime * 1.4) + sin(w.x * 1.9 + uTime * 1.1),
+      sin(w.x * 1.2 - uTime * 1.5) + sin(w.y * 2.3 + uTime * 0.9)
+    );
+    // Fade the ripples out with distance so they don't alias into stripes from afar.
+    float camDist = length(cameraPosition - vWorld);
+    float near = 1.0 - smoothstep(25.0, 90.0, camDist);
+    vec3 n = normalize(up + (ripple - up * dot(ripple, up)) * 0.06 * near);
     vec3 view = normalize(cameraPosition - vWorld);
 
     float t = smoothstep(0.05, 2.8, vDepth);
@@ -65,7 +73,7 @@ const fragmentShader = /* glsl */ `
     // Lighting: wrapped diffuse + a sharp sun glint + sky reflection at grazing angles.
     float diff = clamp(dot(n, uSunDir) * 0.6 + 0.4, 0.0, 1.0);
     vec3 h = normalize(uSunDir + view);
-    float spec = pow(max(dot(n, h), 0.0), 90.0) * 1.6;
+    float spec = pow(max(dot(n, h), 0.0), mix(40.0, 160.0, near)) * mix(0.5, 2.2, near);
     float fres = pow(1.0 - max(dot(view, n), 0.0), 4.0);
     vec3 col = base * (uAmbient + uSunColor * diff * 0.7) + uSunColor * spec;
     col = mix(col, uSky, fres * 0.45);

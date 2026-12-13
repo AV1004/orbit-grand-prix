@@ -30,6 +30,7 @@ import { Hud } from '../ui/hud.ts';
 import { detectTier, qualityFor } from '../utils/quality.ts';
 import { LapTimer } from './lapTimer.ts';
 import { Lighting } from './lighting.ts';
+import { loadModels } from './assets.ts';
 import { createPlanet } from './planet.ts';
 import { Post } from './post.ts';
 import { createProps } from './props.ts';
@@ -48,7 +49,16 @@ export interface World {
   dispose(): void;
 }
 
-export function startWorld(container: HTMLElement): World {
+export async function startWorld(container: HTMLElement): Promise<World> {
+  // Models first (Phase 5 turns this into the full loading screen).
+  const loading = document.createElement('p');
+  loading.className = 'loading';
+  loading.setAttribute('role', 'status');
+  loading.textContent = 'Warming up tyres… 0%';
+  container.appendChild(loading);
+  const models = await loadModels((p) => (loading.textContent = `Warming up tyres… ${Math.round(p * 100)}%`));
+  loading.remove();
+
   const params = new URLSearchParams(location.search);
   const debug = params.has('debug');
   /**
@@ -85,14 +95,14 @@ export function startWorld(container: HTMLElement): World {
   // ---- scene ------------------------------------------------------------------
   const scene = new Scene();
   const camera = new PerspectiveCamera(62, container.clientWidth / container.clientHeight, 0.1, 2500);
-  const sky = new Sky(pixelRatio);
+  const sky = new Sky(pixelRatio, models.part('satellite'));
   scene.add(sky.group);
   scene.add(createPlanet(quality.planetDetail));
   const water = createWater();
   scene.add(water.mesh);
   scene.add(createTrack());
-  scene.add(createProps(quality));
-  const structures = createStructures();
+  scene.add(createProps(quality, models));
+  const structures = createStructures(models);
   scene.add(structures.group);
   const lighting = new Lighting(scene, quality.shadowMapSize);
   const post = quality.post ? new Post(renderer, scene, camera, quality.msaa) : null;
@@ -100,7 +110,7 @@ export function startWorld(container: HTMLElement): World {
   // ---- car --------------------------------------------------------------------
   const car = new Vehicle();
   car.resetToTrack(SPAWN_U);
-  const model = createCarModel();
+  const model = createCarModel(models);
   scene.add(model.root);
   const chase = new ChaseCamera(camera);
   const input = new KeyboardInput();
@@ -207,10 +217,13 @@ export function startWorld(container: HTMLElement): World {
     input.honkRequested = false; // honk arrives with audio in Phase 5
 
     const st = input.state;
-    const touching = st.throttle > 0 || st.brake > 0 || st.steer !== 0 || st.drift;
-    if (touching) {
+    const held = st.throttle > 0 || st.brake > 0 || Math.abs(st.steer) > 0.01 || st.drift;
+    if (input.driveKeyPressed) {
+      input.driveKeyPressed = false;
       idleTime = 0;
       if (autopilotOn) setAutopilot(false);
+    } else if (held) {
+      idleTime = 0;
     } else if (!autopilotOn && !params.has('manual')) {
       idleTime += dt;
       if (idleTime > AUTOPILOT_RESUME) setAutopilot(true);

@@ -13,11 +13,17 @@ const GAME_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyR', 'KeyH',
 ]);
 
+const DRIVE_KEYS = new Set([
+  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space',
+]);
+
 export class KeyboardInput {
   readonly state: DriveInput = { throttle: 0, brake: 0, steer: 0, drift: false };
   /** One-shot actions, consumed by the app. */
   resetRequested = false;
   honkRequested = false;
+  /** Set by a real keydown of a drive key; the app uses it to take over from autopilot. */
+  driveKeyPressed = false;
   enabled = true;
 
   private readonly down = new Set<string>();
@@ -26,6 +32,7 @@ export class KeyboardInput {
     if (GAME_KEYS.has(e.code)) e.preventDefault(); // no page scroll on arrows/space
     if (e.repeat) return;
     this.down.add(e.code);
+    if (DRIVE_KEYS.has(e.code)) this.driveKeyPressed = true;
     if (e.code === 'KeyR') this.resetRequested = true;
     if (e.code === 'KeyH') this.honkRequested = true;
   };
@@ -42,6 +49,7 @@ export class KeyboardInput {
   }
 
   update(dt: number): DriveInput {
+    if (!Number.isFinite(dt)) dt = 0;
     const k = (...codes: string[]) => codes.some((c) => this.down.has(c));
     this.state.throttle = k('KeyW', 'ArrowUp') ? 1 : 0;
     this.state.brake = k('KeyS', 'ArrowDown') ? 1 : 0;

@@ -21,7 +21,6 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
-  CylinderGeometry,
   DoubleSide,
   Group,
   IcosahedronGeometry,
@@ -37,9 +36,9 @@ import {
   SphereGeometry,
   Vector3,
   type Camera,
+  type Material,
 } from 'three';
 import { createNoise3D, fbm, lerp, mulberry32, smoothstep } from '../utils/noise.ts';
-import { MeshBuilder, T } from './geo.ts';
 import { PLANET_RADIUS } from './track.ts';
 
 /** Fixed world direction of the gas giant. */
@@ -85,7 +84,7 @@ export class Sky {
   /** Current horizon colour (other systems tint water reflections with it). */
   readonly horizon = DAY.horizon.clone();
 
-  constructor(pixelRatio: number, starCount = 2600) {
+  constructor(pixelRatio: number, satellite?: { geometry: BufferGeometry; material: Material }, starCount = 2600) {
     this.group.name = 'sky';
 
     // ---- dome --------------------------------------------------------------------------
@@ -331,7 +330,7 @@ export class Sky {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      uniforms: { uStrength: { value: 0 }, uColor: { value: new Color('#ffb98a') } },
+      uniforms: { uStrength: { value: 0 }, uColor: { value: new Color('#9cc4ff') } },
       vertexShader: /* glsl */ `
         varying vec3 vN;
         varying vec3 vW;
@@ -358,14 +357,10 @@ export class Sky {
     this.group.add(halo);
 
     // ---- satellites --------------------------------------------------------------------------
-    const sb = new MeshBuilder();
-    const I = new Matrix4();
-    sb.add(new BoxGeometry(0.9, 0.9, 1.3), '#e8c15a', I);
-    sb.add(new BoxGeometry(3.2, 0.05, 0.9), '#3a5fb8', I, T(-2.1, 0, 0));
-    sb.add(new BoxGeometry(3.2, 0.05, 0.9), '#3a5fb8', I, T(2.1, 0, 0));
-    sb.add(new CylinderGeometry(0.05, 0.05, 0.8, 4), '#d9d9d9', I, T(0, 0.8, 0));
-    sb.add(new CylinderGeometry(0.45, 0.05, 0.3, 8), '#f2f2f2', I, T(0, 1.25, 0));
-    this.satellites = new InstancedMesh(sb.build(), new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.45, metalness: 0.4 }), 4);
+    const sat = satellite ?? null;
+    this.satellites = sat
+      ? new InstancedMesh(sat.geometry, sat.material, 4)
+      : new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: '#e8c15a' }), 4);
     this.satellites.frustumCulled = false;
     this.satellites.name = 'satellites';
     const orbitRand = mulberry32(7);
@@ -397,7 +392,7 @@ export class Sky {
 
   update(time: number, camera: Camera, up: Vector3, sunDir: Vector3): void {
     const altitude = camera.position.length() - PLANET_RADIUS;
-    const atmos = 1 - smoothstep(30, 140, altitude);
+    const atmos = 1 - smoothstep(20, 90, altitude);
     const d = this.dome.uniforms;
     d.uUp!.value.copy(up);
     d.uSunDir!.value.copy(sunDir);
@@ -409,7 +404,7 @@ export class Sky {
     this.giantMat.uniforms.uSunDir!.value.copy(sunDir);
     this.giantMat.uniforms.uAtmos!.value = atmos;
     this.ringMat.uniforms.uSunDir!.value.copy(sunDir);
-    this.halo.uniforms.uStrength!.value = smoothstep(60, 160, altitude) * 0.9;
+    this.halo.uniforms.uStrength!.value = smoothstep(50, 150, altitude) * 0.45;
 
     this.orbits.forEach((o, i) => {
       this._q.setFromAxisAngle(o.axis, time * o.speed + i * 1.7);

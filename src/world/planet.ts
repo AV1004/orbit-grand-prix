@@ -45,14 +45,14 @@ const warmth = createNoise3D(11);
 const _n = new Vector3();
 const _hsl = { h: 0, s: 0, l: 0 };
 
-/** Cheap per-face hash in [−1, 1] for a tiny lightness jitter (the low-poly "facet" look). */
+/** Cheap per-vertex hash in [−1, 1] for a tiny lightness jitter (the low-poly "facet" look). */
 const jitter = (d: Vector3): number => {
   const x = Math.sin(d.x * 1271.3 + d.y * 3117.7 + d.z * 7451.1) * 43758.5453;
   return (x - Math.floor(x)) * 2 - 1;
 };
 
 /**
- * Colour for one face. Biome boundaries use LOW-frequency noise and a
+ * Colour for one vertex. Biome boundaries use LOW-frequency noise and a
  * smoothed slope (normal sampled over ~1.5 units, not the face's own normal),
  * so regions are clean shapes instead of per-triangle speckle.
  */
@@ -95,54 +95,36 @@ function faceColor(d: Vector3, h: number, out: Color): Color {
       if (mm > 0.05) out.lerp(PALETTE.alpine, smoothstep(1.5, 6, h) * mm);
     }
   }
-  // ±3% lightness per face so the facets read without becoming noise.
+  // ±2% lightness jitter: subtle texture in the grass without speckle.
   out.getHSL(_hsl);
-  return out.setHSL(_hsl.h, _hsl.s, Math.min(1, _hsl.l * (1 + 0.03 * jitter(d))));
+  return out.setHSL(_hsl.h, _hsl.s, Math.min(1, _hsl.l * (1 + 0.02 * jitter(d))));
 }
 
 export function createPlanet(detail = 56): Mesh {
-  // 1. Indexed sphere so each shared vertex is displaced once.
+  // Indexed sphere: every vertex is displaced once and coloured once, and
+  // normals are averaged, so hills are smooth and biomes blend softly.
   let geo = new IcosahedronGeometry(1, detail);
   geo.deleteAttribute('normal');
   geo.deleteAttribute('uv');
   geo = mergeVertices(geo) as IcosahedronGeometry;
 
   const pos = geo.getAttribute('position') as BufferAttribute;
+  const colors = new Float32Array(pos.count * 3);
   const v = new Vector3();
+  const color = new Color();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i).normalize();
-    v.multiplyScalar(PLANET_RADIUS + heightAt(v));
+    const h = heightAt(v);
+    faceColor(v, h, color).toArray(colors, i * 3);
+    v.multiplyScalar(PLANET_RADIUS + h);
     pos.setXYZ(i, v.x, v.y, v.z);
   }
+  geo.setAttribute('color', new BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
 
-  // 2. Split into independent triangles and colour each face.
-  const flat = geo.toNonIndexed();
-  geo.dispose();
-  const fpos = flat.getAttribute('position') as BufferAttribute;
-  const colors = new Float32Array(fpos.count * 3);
-  const a = new Vector3(), b = new Vector3(), c = new Vector3();
-  const centroid = new Vector3();
-  const color = new Color();
-  for (let i = 0; i < fpos.count; i += 3) {
-    a.fromBufferAttribute(fpos, i);
-    b.fromBufferAttribute(fpos, i + 1);
-    c.fromBufferAttribute(fpos, i + 2);
-    centroid.copy(a).add(b).add(c).divideScalar(3);
-    const r = centroid.length();
-    centroid.divideScalar(r);
-    faceColor(centroid, r - PLANET_RADIUS, color);
-    for (let k = 0; k < 3; k++) color.toArray(colors, (i + k) * 3);
-  }
-  flat.setAttribute('color', new BufferAttribute(colors, 3));
-  flat.computeVertexNormals();
-
-  const mesh = new Mesh(
-    flat,
-    new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0 }),
-  );
+  const mesh = new Mesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }));
   mesh.name = 'planet';
   mesh.receiveShadow = true;
   mesh.castShadow = true;
   return mesh;
 }
-
