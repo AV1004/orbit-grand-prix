@@ -61,7 +61,7 @@ export interface SkillGroup {
 
 export const site = {
   /** Set after the Vercel deploy (Phase 6). The resume links here. */
-  url: undefined as string | undefined,
+  url: 'https://orbit-grand-prix.vercel.app' as string | undefined,
 };
 
 export const profile = {

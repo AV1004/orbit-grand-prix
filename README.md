@@ -1,5 +1,7 @@
 # Orbit Grand Prix
 
+**Live:** https://orbit-grand-prix.vercel.app · 2D version: https://orbit-grand-prix.vercel.app/?mode=2d
+
 The 3D portfolio of **Valay Andhariya**, full stack developer. Drive a tiny race car around a low-poly planet; each place on the planet opens a section of the portfolio.
 
 Built with Vite, TypeScript and Three.js. No game engine and no physics library: the car runs on a hand-written arcade model with gravity pointing at the planet's centre.
@@ -66,6 +68,12 @@ Glowing rings on the planet open the portfolio panels. Drive into one, click its
 - `?touch`: show the touch controls on desktop
 - `?quality=high|medium|low`: force a quality tier (disables the FPS watchdog)
 - `?overview=<azimuth>,<elevation>[,<distance>]`: view the whole planet from space
+
+## Deploy
+
+Vercel builds every push to `main` (`vercel.json`: `npm run build` → `dist/`). The build first runs `scripts/check-todos.ts`, which fails on any `TODO:` left in `portfolio.ts`. Lighthouse on the 2D page (mobile): Performance 99, Accessibility 100, Best Practices 100, SEO 100.
+
+See `docs/CHECKLIST.md` for the things only you can replace, and `CREDITS.md` for licences.
 
 ## Layout
 
