@@ -132,7 +132,7 @@ export const experience: Experience[] = [
         ],
       },
       {
-        label: 'TODO: industry for the PERN-stack CMS project',
+        label: 'Real estate: CMS-driven property platform',
         // [chat] Express, PostgreSQL, Sequelize, React (PERN)
         highlights: [
           'Added Google sign-in and built CMS admin panel features on a PERN stack (PostgreSQL, Express, React, Node.js) with Sequelize.',
