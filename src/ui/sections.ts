@@ -69,7 +69,7 @@ export function experienceHTML(): string {
             <span class="board-pos" aria-hidden="true">P${i + 1}</span>
             <div class="board-driver">
               <h3>${esc(job.company)}</h3>
-              <p>${esc(job.role)} · ${esc(job.location)}</p>
+              <p>${esc(job.role)}${job.location ? ` · ${esc(job.location)}` : ''}</p>
             </div>
             <p class="board-time"><time>${esc(job.start)}</time> – <time>${esc(job.end)}</time></p>
           </div>

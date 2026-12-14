@@ -24,7 +24,8 @@ export type Todo = `TODO: ${string}`;
 export interface Experience {
   company: string;
   role: string;
-  location: string;
+  /** Optional: left out where no single place applies (freelance). */
+  location?: string;
   start: string;
   end: string;
   /** Industry sub-groups make long roles scannable. No client names. */
@@ -122,10 +123,25 @@ export const experience: Experience[] = [
           'Deployed and operated the platform on AWS EC2 with PM2, Vercel and Render.',
         ],
       },
+      {
+        label: 'Restaurant tech: restaurant management platform',
+        // [chat] Next.js + Supabase
+        highlights: [
+          'Built features on Next.js and Supabase, working across the whole Supabase stack: Postgres database functions, auth and storage.',
+          'Used server-side rendering and server-sent events for live updates, and built QR-code flows and charts for dashboard pages.',
+        ],
+      },
+      {
+        label: 'TODO: industry for the PERN-stack CMS project',
+        // [chat] Express, PostgreSQL, Sequelize, React (PERN)
+        highlights: [
+          'Added Google sign-in and built CMS admin panel features on a PERN stack (PostgreSQL, Express, React, Node.js) with Sequelize.',
+        ],
+      },
     ],
     stack: [
-      'TypeScript', 'NestJS', 'Express', 'PostgreSQL', 'Sequelize', 'Prisma', 'RabbitMQ', 'Socket.IO',
-      'React', 'Redux Toolkit', 'Tailwind CSS', 'FastAPI', 'Gemini', 'AWS',
+      'TypeScript', 'NestJS', 'Express', 'PostgreSQL', 'Sequelize', 'Prisma', 'Supabase', 'RabbitMQ', 'Socket.IO',
+      'React', 'Next.js', 'Redux Toolkit', 'Tailwind CSS', 'FastAPI', 'Gemini', 'AWS',
     ],
   },
   {
@@ -152,7 +168,6 @@ export const experience: Experience[] = [
   {
     company: 'Freelance & Internship',
     role: 'Full Stack Developer',
-    location: 'Remote / Gujarat',
     start: 'Jan 2024',
     end: 'Aug 2024',
     groups: [
@@ -161,6 +176,7 @@ export const experience: Experience[] = [
         highlights: [
           'Education: rebuilt a UK tutoring marketplace as a full stack developer.',
           'Generative AI: built an AI image-generation web app end to end.',
+          'Fintech: built a UPI-style banking app whose core is its security layer: an RSA-2048 key pair per user, SHA-256 signatures checked on sign-up and on every transfer, an AES-encrypted UPI PIN, and bcrypt-hashed passwords, device details and email OTPs.',
           'Owned deployments and DevOps on AWS for freelance clients.',
           'Internship: built MERN e-commerce apps with Redux, REST APIs and Stripe payments.',
         ],
@@ -325,9 +341,10 @@ export const projects: Project[] = [
   {
     id: 'upi-banking',
     title: 'UPI Banking',
-    tagline: 'Full-stack banking demo',
-    description: 'A simulated UPI banking app with login, account management, balance checks and fund transfers, backed by its own REST API.',
-    tech: ['React', 'Material Tailwind', 'Node.js', 'Express', 'MongoDB', 'JWT', 'Nodemailer'],
+    tagline: 'Banking app with signed, encrypted transfers',
+    // [code] AV1004/UPIBanking + AV1004/UPIBankingAPI (crypto RSA/SHA-256, crypto-js AES, bcrypt)
+    description: 'A UPI-style banking app with sign-up, account management, balance checks and fund transfers on its own REST API. Each user gets an RSA-2048 key pair; sign-up and every transfer are verified with a SHA-256 signature, the UPI PIN travels AES-encrypted, and passwords, device details and email OTPs are stored as bcrypt hashes.',
+    tech: ['React', 'Material Tailwind', 'Node.js', 'Express', 'MongoDB', 'RSA + SHA-256 signatures', 'AES', 'bcrypt', 'JWT', 'Nodemailer'],
     live: 'https://xyz-banking.vercel.app',
     github: 'https://github.com/AV1004/UPIBanking',
     images: ['/projects/upiBanking.webp'],
@@ -486,5 +503,21 @@ export const favourites = {
     'A top F1 pit stop changes all four tyres in under two seconds.',
     'An F1 car makes so much downforce that, in theory, it could drive upside down at speed.',
     'F1 drivers can lose a few kilograms of body weight in sweat during a hot race.',
+  ],
+};
+
+/**
+ * Uranus → Sports. Driver names as plain text only: no photos, likenesses,
+ * helmets, logos or liveries. Lines describe the sport, not how Valay plays. [chat]
+ */
+export const sports = {
+  f1: {
+    line: 'Race weekends, strategy calls and the last-lap fights.',
+    drivers: ['Max Verstappen', 'Lewis Hamilton', 'Kimi Antonelli'],
+  },
+  others: [
+    { name: 'Snooker', line: 'Angles, spin and a long game of patience.' },
+    { name: 'Pool', line: 'Quick racks and bank shots.' },
+    { name: 'Bowling', line: 'Ten pins, one clean line.' },
   ],
 };

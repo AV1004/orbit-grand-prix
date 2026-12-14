@@ -64,7 +64,7 @@ const expHtml = experience
     (e) => `
   <div class="entry">
     <div class="row"><strong>${esc(e.role)}</strong><span>${esc(e.start)} – ${esc(e.end)}</span></div>
-    <div class="row"><span>${esc(e.company)}</span><em>${esc(e.location)}</em></div>
+    <div class="row"><span>${esc(e.company)}</span><em>${esc(e.location ?? '')}</em></div>
     ${e.groups
       .map(
         (g) => `${g.label ? `<div class="sub">${esc(g.label)}</div>` : ''}
