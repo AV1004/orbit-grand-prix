@@ -15,18 +15,19 @@ import {
   profile,
   projects,
   skills,
+  sports,
 } from '../content/portfolio.ts';
 import { posterSVG } from './posters.ts';
 
 export type SectionId = 'about' | 'experience' | 'projects' | 'skills' | 'shelf' | 'contact';
 
 export const SECTIONS: { id: SectionId; label: string; place: string }[] = [
-  { id: 'about', label: 'About', place: 'Pit garage' },
-  { id: 'experience', label: 'Experience', place: 'Pit wall' },
-  { id: 'projects', label: 'Projects', place: 'Moons' },
-  { id: 'skills', label: 'Skills', place: 'Observatory' },
-  { id: 'shelf', label: 'My Shelf', place: 'Beach shack' },
-  { id: 'contact', label: 'Contact', place: 'Launch pad' },
+  { id: 'about', label: 'About', place: 'Venus' },
+  { id: 'experience', label: 'Experience', place: 'Earth' },
+  { id: 'projects', label: 'Projects', place: 'Mars and the asteroid belt' },
+  { id: 'skills', label: 'Skills', place: 'Jupiter' },
+  { id: 'shelf', label: 'Favourites', place: 'Saturn, Uranus, Neptune and Pluto' },
+  { id: 'contact', label: 'Contact', place: 'Mercury' },
 ];
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -229,17 +230,22 @@ export function shelfHTML(): string {
     <h3 class="sub-heading">Games</h3>
     <ul class="posters">${favourites.games.map((f, i) => poster(f, posterSVG(f, 50 + i))).join('')}</ul>
     <p class="poster-note">Posters are original illustrations made for this site, not official artwork.</p>
+    <h3 class="sub-heading">Sports</h3>
+    <ul class="sports">
+      <li><strong>Formula 1</strong>: ${esc(sports.f1.line)} Drivers I follow: ${sports.f1.drivers.map(esc).join(', ')}.</li>
+      ${sports.others.map((s) => `<li><strong>${esc(s.name)}</strong>: ${esc(s.line)}</li>`).join('')}
+    </ul>
     <div class="food">
       ${THALI_SVG}
       <div>
-        <h3 class="sub-heading">Food stall</h3>
+        <h3 class="sub-heading">Food</h3>
         <ul>${favourites.food.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
         <button type="button" class="samosa" data-action="samosa" aria-describedby="samosa-msg">${SAMOSA_SVG}<span>Have a samosa</span></button>
         <p id="samosa-msg" class="samosa-msg" role="status" aria-live="polite"></p>
       </div>
     </div>
     <div class="facts">
-      <h3 class="sub-heading">Chalkboard: F1 &amp; space facts</h3>
+      <h3 class="sub-heading">Fun facts: space and F1</h3>
       <ul class="fact-list">${favourites.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
     </div>`;
 }
@@ -284,7 +290,7 @@ export function recruiterHTML(): string {
       <div class="r-wrap r-top">
         <a class="r-brand" href="#top">${esc(profile.name)}</a>
         <nav aria-label="Sections"><ul>${SECTIONS.map((s) => `<li><a href="#${s.id}">${esc(s.label)}</a></li>`).join('')}</ul></nav>
-        <button type="button" class="btn btn-primary r-3d" data-action="mode-3d" hidden>Drive the 3D world</button>
+        <button type="button" class="btn btn-primary r-3d" data-action="mode-3d" hidden>Explore the 3D solar system</button>
       </div>
     </header>
     <main class="r-main" id="top">

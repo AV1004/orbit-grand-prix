@@ -4,7 +4,7 @@
  * mode before first paint. Here we confirm that choice:
  *
  *   ?mode=2d / ?mode=3d          explicit, shareable
- *   localStorage 'ogp.mode'      the visitor's last choice
+ *   localStorage 'vo.mode'      the visitor's last choice
  *   otherwise                    3D, unless the device looks too weak
  *
  * The 3D world is lazy-loaded, so three.js is never downloaded in 2D mode.
@@ -14,7 +14,7 @@ import './style.css';
 type Mode = '2d' | '3d';
 interface WorldHandle { dispose(): void }
 
-const KEY = 'ogp.mode';
+const KEY = 'vo.mode';
 const root = document.documentElement;
 const app = document.getElementById('app')!;
 const recruiter = document.getElementById('recruiter');
@@ -89,7 +89,7 @@ async function to3D(remember: boolean): Promise<void> {
   starting = true;
   setMode('3d', remember);
   try {
-    const { startWorld } = await import('./world/app.ts');
+    const { startWorld } = await import('./space/app.ts');
     world = await startWorld(app, {
       onRecruiterMode: () => to2D(true),
       onSlow: () => {

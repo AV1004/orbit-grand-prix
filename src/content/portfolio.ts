@@ -62,7 +62,7 @@ export interface SkillGroup {
 
 export const site = {
   /** Set after the Vercel deploy (Phase 6). The resume links here. */
-  url: 'https://orbit-grand-prix.vercel.app' as string | undefined,
+  url: 'https://valay-orbit.vercel.app' as string | undefined,
 };
 
 export const profile = {
@@ -74,12 +74,12 @@ export const profile = {
   bio: [
     "I'm a full stack developer from Ahmedabad, India. I build production software end to end: React front ends, Node.js and NestJS backends, microservices, and the AWS infrastructure they run on.",
     "Since 2024 I've shipped real products in healthcare, mobility, fintech and education. That includes an AI-powered medical records platform, a ride-hailing platform with real-time dispatch and live tracking, and accounting microservices for a fintech SaaS.",
-    "Away from work I build playful 3D experiences for the web with Three.js, like the little planet you're driving around right now.",
+    "Away from work I build playful 3D experiences for the web with Three.js, like the solar system you're flying through right now.",
   ],
   /** Resume "Objective" block. A condensed form of the bio. */
   summary:
     'Full stack developer with 3 years of production experience across healthcare, mobility, fintech and education. I build React front ends, Node.js / NestJS microservices and AWS backends, with deep experience in payment, clearinghouse, accounting and messaging integrations.',
-  photo: '/images/valay-placeholder.svg', // replace with a real photo (see the checklist)
+  photo: '/images/valay.webp',
 } as const;
 
 export const contact = {
@@ -462,7 +462,7 @@ export const projects: Project[] = [
 ];
 
 /**
- * Beach shack → "My Shelf". Each item gets an ORIGINAL illustrated poster
+ * Saturn (films) and Neptune (games). Each item gets an ORIGINAL illustrated poster
  * (SVG/CSS, low-poly style). No official art, logos, character designs or
  * costumes, only abstract motifs. Titles appear as plain text. [chat]
  */
@@ -493,7 +493,7 @@ export const favourites = {
     { title: 'Plants vs. Zombies', motif: 'a cheerful sunflower and a garden lawn grid at sunset', palette: ['#2e4a1f', '#f7c948', '#8fd16a'] },
   ] satisfies Favourite[],
   food: ['All Indian food, especially Gujarati', 'Samosa, always samosa'],
-  /** Shown one at a time on the shack's chalkboard. General, well-established facts. */
+  /** Pluto's ice crystals, one at a time. General, well-established facts. */
   facts: [
     'Sunlight takes about 8 minutes and 20 seconds to reach Earth.',
     'A day on Venus (one full spin) is longer than its year.',

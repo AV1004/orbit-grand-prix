@@ -1,5 +1,5 @@
 /**
- * Synthesises the game's sound effects as small WAV files in public/audio/.
+ * Synthesises the site's sound effects as small WAV files in public/audio/.
  * Everything is generated from maths (oscillators + filtered noise), so the
  * sounds are 100% original and need no licence.
  *
@@ -63,45 +63,22 @@ function loopify(x: Float32Array, fade: number): Float32Array {
   return y;
 }
 
-// Engine: a small four-cylinder buzz. Loops cleanly; the game changes its playback rate with speed.
+// Ambience: a deep space drone, a slow chord of low sines over soft filtered noise.
+// Whole-cycle frequencies over 8 s, so the loop is seamless.
 {
-  const len = RATE * 1;
-  const x = new Float32Array(len);
-  const r = noise(7);
-  for (let i = 0; i < len; i++) {
-    const t = i / RATE;
-    const f = 60; // whole cycles per second → seamless loop
-    const saw = ((t * f) % 1) * 2 - 1;
-    const pulse = 0.6 + 0.4 * Math.sin(2 * Math.PI * 30 * t);
-    x[i] = (saw * 0.6 + Math.sin(2 * Math.PI * f * 2 * t) * 0.3 + Math.sin(2 * Math.PI * f * 3 * t) * 0.15) * pulse + r() * 0.05;
-  }
-  wav('engine', lowpass(x, 900));
-}
-
-// Ambience: soft waves + breeze (filtered noise with slow swells).
-{
-  const len = RATE * 7;
+  const sec = 8;
+  const len = RATE * sec;
   const x = new Float32Array(len);
   const r = noise(3);
+  const air = lowpass(lowpass(Float32Array.from({ length: len }, () => r()), 220), 300);
   for (let i = 0; i < len; i++) {
     const t = i / RATE;
-    const swell = 0.35 + 0.65 * Math.pow(0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 3), 2);
-    x[i] = r() * swell;
+    const swell = 0.6 + 0.4 * Math.sin((2 * Math.PI * t) / sec);
+    const chord = Math.sin(2 * Math.PI * 55 * t) * 0.5 + Math.sin(2 * Math.PI * 82.5 * t) * 0.3 * swell
+      + Math.sin(2 * Math.PI * 110.125 * t) * 0.12 * (1 - swell * 0.5);
+    x[i] = chord * 0.6 + air[i]! * 2.2;
   }
-  wav('ambience', loopify(lowpass(lowpass(x, 500), 700), 1));
-}
-
-// Honk: a cheerful two-tone toy horn.
-{
-  const len = Math.floor(RATE * 0.5);
-  const x = new Float32Array(len);
-  for (let i = 0; i < len; i++) {
-    const t = i / RATE;
-    const env = Math.min(1, t / 0.015) * Math.min(1, (0.5 - t) / 0.06);
-    const sq = (f: number) => Math.tanh(Math.sin(2 * Math.PI * f * t) * 3);
-    x[i] = (sq(392) * 0.5 + sq(494) * 0.5) * env;
-  }
-  wav('honk', lowpass(x, 3000));
+  wav('ambience', loopify(x, 0.5));
 }
 
 // UI click: a short soft tick.
@@ -115,11 +92,34 @@ function loopify(x: Float32Array, fade: number): Float32Array {
   wav('click', x);
 }
 
-// Rocket: a deep rumble for the launch.
+// Hover: a faint high blip with a little upward glide.
 {
-  const len = RATE * 3;
+  const len = Math.floor(RATE * 0.12);
+  const x = new Float32Array(len);
+  let ph = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / RATE;
+    ph += (2 * Math.PI * (1800 + t * 3000)) / RATE;
+    x[i] = Math.sin(ph) * Math.min(1, t / 0.005) * Math.exp(-t * 40);
+  }
+  wav('hover', x);
+}
+
+// Whoosh: a flight. Noise through a sweeping low-pass, swelling then fading.
+{
+  const sec = 2.4;
+  const len = Math.floor(RATE * sec);
   const x = new Float32Array(len);
   const r = noise(11);
-  for (let i = 0; i < len; i++) x[i] = r();
-  wav('rocket', loopify(lowpass(lowpass(x, 180), 260), 0.5));
+  let y1 = 0, y2 = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / sec / RATE;
+    const env = Math.sin(Math.PI * Math.min(1, t * 1.1)) ** 1.6;
+    const cutoff = 150 + 1400 * Math.sin(Math.PI * t) ** 2;
+    const k = 1 - Math.exp((-2 * Math.PI * cutoff) / RATE);
+    y1 += k * (r() - y1);
+    y2 += k * (y1 - y2);
+    x[i] = y2 * env + Math.sin(2 * Math.PI * (48 + 20 * t) * (i / RATE)) * 0.25 * env;
+  }
+  wav('whoosh', x);
 }

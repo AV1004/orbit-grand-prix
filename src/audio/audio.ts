@@ -2,27 +2,26 @@
  * Sound, via Howler. OFF by default; the choice is remembered. Sounds are
  * synthesised by scripts/audio.ts (original, no licences).
  *
- *   engine    loop, pitch follows speed, louder on throttle
- *   ambience  waves + breeze loop
- *   honk      H key
- *   click     UI buttons and panels
- *   rocket    launch rumble
+ *   ambience  deep space drone (loop)
+ *   click     taps on planets and buttons
+ *   hover     soft blip when a planet lights up
+ *   whoosh    a flight between planets
  *
  * Howler (and the files) are only fetched when sound is first switched on.
  */
 import type { Howl as HowlType } from 'howler';
 
-const KEY = 'ogp.sound';
+const KEY = 'vo.sound';
 
 export class Audio {
   enabled = false;
   private loaded: Promise<void> | null = null;
-  private engine: HowlType | null = null;
   private ambience: HowlType | null = null;
-  private honkS: HowlType | null = null;
   private clickS: HowlType | null = null;
-  private rocketS: HowlType | null = null;
+  private hoverS: HowlType | null = null;
+  private whooshS: HowlType | null = null;
   private readonly base: string;
+  private lastHover = 0;
 
   constructor(base: string) {
     this.base = base;
@@ -32,60 +31,40 @@ export class Audio {
   private load(): Promise<void> {
     this.loaded ??= import('howler').then(({ Howl }) => {
       const src = (n: string) => [`${this.base}audio/${n}.wav`];
-      this.engine = new Howl({ src: src('engine'), loop: true, volume: 0 });
-      this.ambience = new Howl({ src: src('ambience'), loop: true, volume: 0.22 });
-      this.honkS = new Howl({ src: src('honk'), volume: 0.5 });
-      this.clickS = new Howl({ src: src('click'), volume: 0.35 });
-      this.rocketS = new Howl({ src: src('rocket'), loop: true, volume: 0 });
+      this.ambience = new Howl({ src: src('ambience'), loop: true, volume: 0 });
+      this.clickS = new Howl({ src: src('click'), volume: 0.3 });
+      this.hoverS = new Howl({ src: src('hover'), volume: 0.12 });
+      this.whooshS = new Howl({ src: src('whoosh'), volume: 0.35 });
     });
     return this.loaded;
   }
 
-  /** Call from a user gesture (Start button / sound toggle) so browsers allow playback. */
+  /** Call from a user gesture (Launch / sound toggle) so browsers allow playback. */
   async setEnabled(on: boolean): Promise<void> {
     this.enabled = on;
     try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* storage blocked */ }
     if (on) {
       await this.load();
       if (!this.enabled) return;
-      if (!this.engine!.playing()) this.engine!.play();
-      if (!this.ambience!.playing()) this.ambience!.play();
+      if (!this.ambience!.playing()) { this.ambience!.play(); this.ambience!.fade(0, 0.3, 1500); }
     } else {
-      this.engine?.pause();
       this.ambience?.pause();
-      this.rocketS?.stop();
     }
   }
 
-  /** Per frame: engine pitch and volume from the car. */
-  update(speed: number, throttle: number, paused: boolean): void {
-    if (!this.enabled || !this.engine) return;
-    const s = Math.min(1, Math.abs(speed) / 34);
-    this.engine.rate(0.55 + s * 1.25);
-    this.engine.volume(paused ? 0.04 : 0.1 + s * 0.12 + throttle * 0.08);
+  click(): void { if (this.enabled) this.clickS?.play(); }
+
+  hover(on: boolean): void {
+    if (!on || !this.enabled) return;
+    const now = performance.now();
+    if (now - this.lastHover < 120) return;
+    this.lastHover = now;
+    this.hoverS?.play();
   }
 
-  honk(): void {
-    if (this.enabled) this.honkS?.play();
-  }
-
-  click(): void {
-    if (this.enabled) this.clickS?.play();
-  }
-
-  rocket(on: boolean): void {
-    if (!this.enabled || !this.rocketS) return;
-    if (on) {
-      this.rocketS.volume(0);
-      this.rocketS.play();
-      this.rocketS.fade(0, 0.6, 800);
-    } else {
-      this.rocketS.fade(this.rocketS.volume(), 0, 1200);
-      window.setTimeout(() => this.rocketS?.stop(), 1300);
-    }
-  }
+  whoosh(): void { if (this.enabled) this.whooshS?.play(); }
 
   dispose(): void {
-    for (const h of [this.engine, this.ambience, this.honkS, this.clickS, this.rocketS]) h?.unload();
+    for (const h of [this.ambience, this.clickS, this.hoverS, this.whooshS]) h?.unload();
   }
 }

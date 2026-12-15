@@ -1,6 +1,6 @@
 /**
- * Loading screen: real progress (model downloads, then scene build), then a
- * Start button. Start is a user gesture, so it is also where sound may begin.
+ * Loading screen: real progress (textures, height maps, fonts), then a
+ * Launch button. Launch is a user gesture, so it is also where sound may begin.
  * A link offers the 2D recruiter page for anyone in a hurry.
  */
 import { profile } from '../content/portfolio.ts';
@@ -21,12 +21,12 @@ export class Loader {
     this.root.innerHTML = `
       <div class="loader-card">
         <p class="eyebrow">${esc(profile.name)} · ${esc(profile.role)}</p>
-        <h1 class="loader-title">Orbit Grand Prix</h1>
-        <p class="loader-sub">A tiny planet, a little race car, and my work. Drive around, or let the autopilot give you the tour.</p>
+        <h1 class="loader-title">valay.orbit</h1>
+        <p class="loader-sub">A small solar system where every planet holds part of my work. Tap one to fly there.</p>
         <div class="loader-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
-        <p class="loader-status" role="status">Warming up tyres… 0%</p>
+        <p class="loader-status" role="status">Calibrating orbits… 0%</p>
         <div class="loader-actions">
-          <button type="button" class="btn btn-primary loader-start" disabled>Start engine</button>
+          <button type="button" class="btn btn-primary loader-start" disabled>Launch</button>
           <label class="loader-sound"><input type="checkbox" ${soundOn ? 'checked' : ''}> Sound</label>
         </div>
         <button type="button" class="loader-2d">In a hurry? Open the simple recruiter page</button>
@@ -40,7 +40,7 @@ export class Loader {
     parent.appendChild(this.root);
   }
 
-  progress(p: number, label = 'Warming up tyres…'): void {
+  progress(p: number, label = 'Calibrating orbits…'): void {
     const pct = Math.round(Math.min(1, p) * 100);
     this.bar.setAttribute('aria-valuenow', String(pct));
     (this.bar.firstElementChild as HTMLElement).style.width = `${pct}%`;
@@ -49,7 +49,7 @@ export class Loader {
 
   ready(): void {
     this.progress(1, 'Ready.');
-    this.status.textContent = 'Ready to race.';
+    this.status.textContent = 'Orbits calibrated. Ready for launch.';
     this.start.disabled = false;
     this.start.focus();
   }
