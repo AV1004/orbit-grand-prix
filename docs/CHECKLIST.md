@@ -2,6 +2,11 @@
 
 Everything else is done. These need your input, files or a quick look.
 
+## Do
+
+- [ ] **Rename the GitHub repo** (this build environment isn't allowed to change repo settings). On GitHub: *Settings → General → Repository name* → `valay-orbit` → Rename. GitHub redirects the old URL, and Vercel stays connected (it tracks the repo by ID). Then, in your local clone: `git remote set-url origin https://github.com/AV1004/valay-orbit.git`.
+- [ ] **Merge `heliosphere` into `main`** when you're happy with it. Vercel deploys `main` to production on `valay-orbit.vercel.app` (already added to the renamed Vercel project `valay-orbit`; `orbit-grand-prix.vercel.app` keeps working too).
+
 ## Replace
 
 - [ ] **DesignSchema screenshot.** It is the only personal project without one (this build environment can't reach designschema.vercel.app), so its Mars satellite carries a plain panel. Save a 16:9 screenshot as `public/projects/designschema.webp` (960×540) and set `images: ['/projects/designschema.webp']` for `designschema` in `src/content/portfolio.ts`.
