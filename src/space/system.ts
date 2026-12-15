@@ -13,6 +13,8 @@ import { facetedSphere, glowTexture, loadHeight, planetMaterial, rimShell, ringM
 import { mulberry32 } from '../utils/noise.ts';
 import type { Quality } from '../utils/quality.ts';
 
+/** Height-map relief at low-poly detail: half the textured-sphere value, or the facets turn spiky. */
+const RELIEF = 0.5;
 const D2R = Math.PI / 180;
 
 export interface Body {
@@ -72,7 +74,7 @@ export async function buildSystem(base: string, quality: Quality, onProgress: (p
   root.name = 'system';
   const bodies = new Map<BodyKey, Body>();
   const orbitMaterial = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false });
-  const detailScale = quality.tier === 'low' ? 0.6 : quality.tier === 'medium' ? 0.8 : 1;
+  const detailDrop = quality.tier === 'low' ? 1 : 0;
   const disposables: { dispose(): void }[] = [orbitMaterial, ...Object.values(maps)];
 
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -106,7 +108,7 @@ export async function buildSystem(base: string, quality: Quality, onProgress: (p
   const sunDef = BODIES[0]!;
   const sun = makeBody(sunDef, root);
   {
-    const m = new THREE.Mesh(facetedSphere(sunDef.r, Math.round(sunDef.detail * detailScale)), planetMaterial({ map: maps.sun!, basic: true, color: new THREE.Color(2.2, 1.75, 1.3) }));
+    const m = new THREE.Mesh(facetedSphere(sunDef.r, sunDef.detail - detailDrop), planetMaterial({ map: maps.sun!, basic: true, color: new THREE.Color(2.2, 1.75, 1.3) }));
     sun.spin.add(m); sun.mesh = m;
     const corona = (scale: number, stops: [number, string][]) => {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(stops, 256), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
@@ -127,13 +129,13 @@ export async function buildSystem(base: string, quality: Quality, onProgress: (p
     if (def.key === 'sun' || def.key === 'belt' || def.key === 'moon') continue;
     const b = makeBody(def, root);
     orbitLine(def, b.plane);
-    const detail = Math.max(8, Math.round(def.detail * detailScale));
+    const detail = def.detail - detailDrop;
     const h = heights[def.key];
     const isVenus = def.key === 'venus';
     // Venus: solid surface under a cloud shell that can part (About section).
     const mapKey = isVenus ? 'venus-surface' : def.key;
     const mat = planetMaterial({ map: maps[mapKey]!, night: def.key === 'earth' ? maps['earth-night'] : undefined, roughness: def.relief ? 0.95 : 0.8 });
-    const geo = facetedSphere(def.r * (isVenus ? 0.97 : 1), detail, isVenus ? heights['venus-surface'] : h, isVenus ? 0.03 : def.relief ?? 0);
+    const geo = facetedSphere(def.r * (isVenus ? 0.97 : 1), detail, isVenus ? heights['venus-surface'] : h, (isVenus ? 0.03 : def.relief ?? 0) * RELIEF);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.userData.body = def.key;
     b.spin.add(mesh); b.mesh = mesh;
@@ -162,7 +164,7 @@ export async function buildSystem(base: string, quality: Quality, onProgress: (p
   const moon = makeBody(moonDef, earth.holder);
   {
     const mat = planetMaterial({ map: maps.moon!, roughness: 0.95 });
-    const geo = facetedSphere(moonDef.r, Math.round(moonDef.detail * detailScale), heights.moon, moonDef.relief);
+    const geo = facetedSphere(moonDef.r, moonDef.detail - detailDrop, heights.moon, (moonDef.relief ?? 0) * RELIEF);
     moon.mesh = new THREE.Mesh(geo, mat);
     moon.mesh.userData.body = 'moon';
     moon.spin.add(moon.mesh);

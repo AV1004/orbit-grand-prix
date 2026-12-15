@@ -1,17 +1,20 @@
 /**
  * An original low-poly spaceship: a faceted hull, swept wings, a glass
- * canopy and two engines with glow and a fading trail. It flies the camera's
- * path to each planet and then parks in orbit. No steering.
+ * canopy and two engines with glow and a fading trail. Its position always
+ * comes from a Flight or a ParkingOrbit (src/space/flight.ts). No steering.
  */
 import * as THREE from 'three';
 import { glowTexture } from './materials.ts';
 
 export interface Ship {
   group: THREE.Group;
-  /** Place the ship on a flight path, nose along `forward`; thrust 0..1 sizes the flames. */
-  fly(pos: THREE.Vector3, forward: THREE.Vector3, thrust: number): void;
-  /** Circle `center` at `radius`; called every frame while parked. */
-  park(center: THREE.Vector3, radius: number, dt: number, speed: number): void;
+  /**
+   * Place the ship (every frame). Nose turns toward `forward` at `turn` (1/s),
+   * thrust 0..1 sizes the flames, scale eases toward `size`.
+   */
+  pose(pos: THREE.Vector3, forward: THREE.Vector3, thrust: number, size: number, dt: number, turn?: number): void;
+  /** Instantly face `forward` (after a cut). */
+  face(forward: THREE.Vector3): void;
   update(dt: number, t: number): void;
   setTheme(holo: boolean): void;
   dispose(): void;
@@ -70,7 +73,7 @@ export function buildShip(): Ship {
   body.scale.setScalar(0.55);
 
   // trail: last N positions, fading
-  const N = 48;
+  const N = 22;
   const trailPos = new Float32Array(N * 3), trailCol = new Float32Array(N * 3);
   const trailGeo = new THREE.BufferGeometry();
   trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
@@ -81,8 +84,8 @@ export function buildShip(): Ship {
   const history: THREE.Vector3[] = [];
   let trailColor = new THREE.Color(1, 0.6, 0.3);
 
-  let thrust = 0.3, parkAngle = 0;
-  const tmp = new THREE.Vector3(), look = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+  let thrust = 0.3;
+  const look = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
 
   function orient(forward: THREE.Vector3, lerp: number): void {
     look.lookAt(new THREE.Vector3(), forward, up);
@@ -92,21 +95,15 @@ export function buildShip(): Ship {
 
   return {
     group,
-    fly(pos, forward, th) {
+    pose(pos, forward, th, size, dt, turn = 6) {
       group.position.copy(pos);
-      group.scale.setScalar(THREE.MathUtils.lerp(group.scale.x, 1, 0.08));
-      if (forward.lengthSq() > 1e-8) orient(forward.clone().normalize(), 0.25);
-      thrust = th;
+      if (forward.lengthSq() > 1e-10) orient(forward.clone().normalize(), 1 - Math.exp(-turn * dt));
+      thrust += (th - thrust) * (1 - Math.exp(-5 * dt));
+      group.scale.setScalar(group.scale.x + (size - group.scale.x) * (1 - Math.exp(-2.5 * dt)));
     },
-    park(center, radius, dt, speed) {
-      parkAngle += dt * (0.25 + 0.15 * speed);
-      tmp.set(Math.cos(parkAngle) * radius, radius * 0.25 * Math.sin(parkAngle * 0.7), Math.sin(parkAngle) * radius).add(center);
-      const fwd = tmp.clone().sub(group.position);
-      group.position.lerp(tmp, Math.min(1, dt * 3));
-      // small bodies get a small ship, so it never dwarfs the Moon or Pluto
-      group.scale.setScalar(THREE.MathUtils.lerp(group.scale.x, THREE.MathUtils.clamp(radius * 0.32, 0.3, 1.1), Math.min(1, dt * 2)));
-      if (fwd.lengthSq() > 1e-8) orient(fwd.normalize(), Math.min(1, dt * 4));
-      thrust = 0.25;
+    face(forward) {
+      if (forward.lengthSq() > 1e-10) orient(forward.clone().normalize(), 1);
+      history.length = 0;
     },
     update(dt, t) {
       const fl = 0.18 + thrust * 0.5 + Math.sin(t * 40) * 0.03;
@@ -118,7 +115,7 @@ export function buildShip(): Ship {
       for (let i = 0; i < N; i++) {
         const p = history[Math.min(i, history.length - 1)] ?? group.position;
         trailPos.set([p.x, p.y, p.z], i * 3);
-        const a = (1 - i / N) ** 2 * (0.25 + thrust * 0.75);
+        const a = (1 - i / N) ** 2 * (0.15 + thrust * 0.4);
         trailCol.set([trailColor.r * a, trailColor.g * a, trailColor.b * a], i * 3);
       }
       trailGeo.attributes.position!.needsUpdate = true;

@@ -232,7 +232,7 @@ export function shelfHTML(): string {
     <p class="poster-note">Posters are original illustrations made for this site, not official artwork.</p>
     <h3 class="sub-heading">Sports</h3>
     <ul class="sports">
-      <li><strong>Formula 1</strong>: ${esc(sports.f1.line)} Drivers I follow: ${sports.f1.drivers.map(esc).join(', ')}.</li>
+      <li><strong>Formula 1</strong>: ${esc(sports.f1.line)} Drivers I follow: ${sports.f1.drivers.map((d) => esc(`${d.name} (#${d.number})`)).join(', ')}.</li>
       ${sports.others.map((s) => `<li><strong>${esc(s.name)}</strong>: ${esc(s.line)}</li>`).join('')}
     </ul>
     <div class="food">

@@ -1,57 +1,73 @@
 /**
- * Loading screen: real progress (textures, height maps, fonts), then a
- * Launch button. Launch is a user gesture, so it is also where sound may begin.
- * A link offers the 2D recruiter page for anyone in a hurry.
+ * Loading screen, in the same quiet language as the rest: the wordmark, a
+ * progress ring with the percent, and icons only. When loading finishes the
+ * ring becomes a play button (a user gesture, so sound may begin there).
+ * Small icon buttons toggle sound and open the recruiter page.
  */
-import { profile } from '../content/portfolio.ts';
-import { esc } from './sections.ts';
+import { ICON } from './corner.ts';
+
+const R = 46, C = 2 * Math.PI * R;
 
 export class Loader {
   readonly root: HTMLElement;
-  private readonly bar: HTMLElement;
-  private readonly status: HTMLElement;
-  private readonly start: HTMLButtonElement;
-  private readonly sound: HTMLInputElement;
+  private readonly go: HTMLButtonElement;
+  private readonly arc: SVGCircleElement;
+  private readonly pct: HTMLElement;
+  private readonly sound: HTMLButtonElement;
+  private soundOn: boolean;
+  private isReady = false;
   onStart: ((sound: boolean) => void) | null = null;
   onRecruiter: (() => void) | null = null;
 
   constructor(parent: HTMLElement, soundOn: boolean) {
+    this.soundOn = soundOn;
     this.root = document.createElement('div');
     this.root.className = 'loader';
     this.root.innerHTML = `
-      <div class="loader-card">
-        <p class="eyebrow">${esc(profile.name)} · ${esc(profile.role)}</p>
-        <h1 class="loader-title">valay.orbit</h1>
-        <p class="loader-sub">A small solar system where every planet holds part of my work. Tap one to fly there.</p>
-        <div class="loader-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
-        <p class="loader-status" role="status">Calibrating orbits… 0%</p>
-        <div class="loader-actions">
-          <button type="button" class="btn btn-primary loader-start" disabled>Launch</button>
-          <label class="loader-sound"><input type="checkbox" ${soundOn ? 'checked' : ''}> Sound</label>
+      <div class="loader-in">
+        <h1 class="loader-title">valay<b>.orbit</b></h1>
+        <button type="button" class="loader-go" aria-label="Loading" aria-disabled="true">
+          <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="${R}"/><circle class="arc" cx="50" cy="50" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
+          <span class="pct" aria-hidden="true">0%</span>
+          <span class="play">${ICON.play}</span>
+        </button>
+        <div class="loader-row">
+          <button type="button" class="ic loader-sound"></button>
+          <button type="button" class="ic loader-2d" aria-label="Recruiter mode: the whole portfolio as a simple page">${ICON.recruiter}</button>
         </div>
-        <button type="button" class="loader-2d">In a hurry? Open the simple recruiter page</button>
       </div>`;
-    this.bar = this.root.querySelector('.loader-bar')!;
-    this.status = this.root.querySelector('.loader-status')!;
-    this.start = this.root.querySelector('.loader-start')!;
-    this.sound = this.root.querySelector('.loader-sound input')!;
-    this.start.addEventListener('click', () => this.onStart?.(this.sound.checked));
+    this.go = this.root.querySelector('.loader-go')!;
+    this.arc = this.root.querySelector('.arc')!;
+    this.pct = this.root.querySelector('.pct')!;
+    this.sound = this.root.querySelector('.loader-sound')!;
+    this.setSound(soundOn);
+    this.go.addEventListener('click', () => { if (this.isReady) this.onStart?.(this.soundOn); });
+    this.sound.addEventListener('click', () => this.setSound(!this.soundOn));
     this.root.querySelector('.loader-2d')!.addEventListener('click', () => this.onRecruiter?.());
     parent.appendChild(this.root);
   }
 
-  progress(p: number, label = 'Calibrating orbits…'): void {
-    const pct = Math.round(Math.min(1, p) * 100);
-    this.bar.setAttribute('aria-valuenow', String(pct));
-    (this.bar.firstElementChild as HTMLElement).style.width = `${pct}%`;
-    this.status.textContent = `${label} ${pct}%`;
+  private setSound(on: boolean): void {
+    this.soundOn = on;
+    this.sound.innerHTML = on ? ICON.soundOn : ICON.soundOff;
+    this.sound.setAttribute('aria-label', on ? 'Sound on. Turn off' : 'Sound off. Turn on');
+    this.sound.setAttribute('aria-pressed', String(on));
+  }
+
+  progress(p: number): void {
+    const f = Math.min(1, Math.max(0, p));
+    this.arc.setAttribute('stroke-dashoffset', String(C * (1 - f)));
+    this.pct.textContent = `${Math.round(f * 100)}%`;
+    this.go.setAttribute('aria-label', `Loading ${Math.round(f * 100)}%`);
   }
 
   ready(): void {
-    this.progress(1, 'Ready.');
-    this.status.textContent = 'Orbits calibrated. Ready for launch.';
-    this.start.disabled = false;
-    this.start.focus();
+    this.progress(1);
+    this.isReady = true;
+    this.go.classList.add('ready');
+    this.go.removeAttribute('aria-disabled');
+    this.go.setAttribute('aria-label', 'Launch');
+    this.go.focus();
   }
 
   hide(reducedMotion: boolean): void {

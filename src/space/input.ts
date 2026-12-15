@@ -1,16 +1,16 @@
 /**
  * Pointer input → intentions.
  *
- *   tap                         pick (cards' buttons first, then bodies)
+ *   tap                         pick (screen-space, generous margins)
  *   one-finger / mouse drag     orbit the camera, or spin the open content
- *                               when the drag starts on it, or scroll a card
+ *                               when the drag starts on it
  *   two-finger drag             spin the open content
- *   pinch / wheel               zoom (wheel over a long card scrolls it)
+ *   pinch / wheel               zoom
  *   mouse hover                 rim glow + pointer cursor
  */
 import * as THREE from 'three';
 
-export type DragTarget = 'camera' | 'content' | { scroll: { scrollBy(dy: number): void } };
+export type DragTarget = 'camera' | 'content';
 
 export interface InputHandlers {
   /** Ray-pick under a screen point. */
@@ -78,8 +78,7 @@ export class Input {
     if (this.pointers.size === 1 && this.moved) {
       const t = this.dragTarget;
       if (t === 'camera') this.h.orbit(dx, dy);
-      else if (t === 'content') this.h.rotate(dx, dy);
-      else t.scroll.scrollBy(-dy);
+      else this.h.rotate(dx, dy);
     } else if (this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()];
       const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
@@ -110,9 +109,7 @@ export class Input {
   private readonly wheel = (e: WheelEvent) => {
     e.preventDefault();
     this.h.onInteract();
-    const hit = this.h.hitTest(this.toNdc(e.clientX, e.clientY));
-    if (hit && typeof hit.drag === 'object') hit.drag.scroll.scrollBy(e.deltaY * (e.deltaMode === 1 ? 30 : 1));
-    else this.h.zoom(Math.exp(e.deltaY * 0.0012));
+    this.h.zoom(Math.exp(e.deltaY * 0.0012));
   };
 
   private setHover(next: { hover?: (on: boolean) => void; key?: unknown } | null): void {

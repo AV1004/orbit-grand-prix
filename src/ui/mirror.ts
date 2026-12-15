@@ -27,7 +27,7 @@ export function mirrorHTML(key: BodyKey, base: string): string {
     case 'belt': return `<h2>More projects</h2>${moreProjectsHTML()}`;
     case 'jupiter': return `<h2>Skills</h2>${skills.map((g) => `<h3>${esc(g.group)}</h3>${list(g.items)}`).join('')}`;
     case 'saturn': return `<h2>Favourite films</h2>${list(favourites.films.map((f) => f.title))}<p>Posters are original illustrations, not official artwork.</p>`;
-    case 'uranus': return `<h2>Sports</h2><h3>F1</h3><p>${esc(sports.f1.line)}</p><p>Favourite drivers: ${esc(sports.f1.drivers.join(', '))}.</p>${list(sports.others.map((s) => `${s.name}: ${s.line}`))}`;
+    case 'uranus': return `<h2>Sports</h2><h3>F1</h3><p>${esc(sports.f1.line)}</p><p>Favourite drivers: ${esc(sports.f1.drivers.map((d) => `${d.name} #${d.number}`).join(', '))}.</p>${list(sports.others.map((s) => `${s.name}: ${s.line}`))}`;
     case 'neptune': return `<h2>Favourite games</h2>${list(favourites.games.map((g) => g.title + (g.note ? ` (${g.note})` : '')))}`;
     case 'pluto': return `<h2>Food and fun facts</h2>${list(favourites.food)}<h3>Facts</h3>${list(favourites.facts)}`;
   }

@@ -475,7 +475,7 @@ export interface Favourite {
 }
 
 export const favourites = {
-  loves: ['F1', 'Space and astronomy', 'Mountains', 'Islands with mountains and beaches', 'Nature'],
+  loves: ['F1', 'Space and astronomy', 'Mountains', 'Islands with mountains and beaches', 'Nature', 'Chai'],
   films: [
     { title: 'Interstellar', motif: 'a thin glowing ring around a black disc, tiny spinning ship', palette: ['#0b0f1a', '#f2c879', '#e8e3d3'] },
     { title: 'Project Hail Mary', motif: 'lone figure on a hull before an amber star, a small rock-like friend', palette: ['#120d0a', '#ff9d3a', '#7fd1c7'] },
@@ -492,7 +492,7 @@ export const favourites = {
     { title: 'Need for Speed: Most Wanted', motif: 'tail-light streaks on a wet night road, police-light glow', palette: ['#0e1013', '#e6a23c', '#3a7bd5'] },
     { title: 'Plants vs. Zombies', motif: 'a cheerful sunflower and a garden lawn grid at sunset', palette: ['#2e4a1f', '#f7c948', '#8fd16a'] },
   ] satisfies Favourite[],
-  food: ['All Indian food, especially Gujarati', 'Samosa, always samosa'],
+  food: ['All Indian food, especially Gujarati', 'Samosa, always samosa', 'Chai'],
   /** Pluto's ice crystals, one at a time. General, well-established facts. */
   facts: [
     'Sunlight takes about 8 minutes and 20 seconds to reach Earth.',
@@ -513,7 +513,12 @@ export const favourites = {
 export const sports = {
   f1: {
     line: 'Race weekends, strategy calls and the last-lap fights.',
-    drivers: ['Max Verstappen', 'Lewis Hamilton', 'Kimi Antonelli'],
+    /** Race numbers for the 2026 season (Verstappen: #3, confirmed by Formula 1). [chat] */
+    drivers: [
+      { name: 'Max Verstappen', number: 3 },
+      { name: 'Lewis Hamilton', number: 44 },
+      { name: 'Kimi Antonelli', number: 12 },
+    ],
   },
   others: [
     { name: 'Snooker', line: 'Angles, spin and a long game of patience.' },
@@ -521,3 +526,23 @@ export const sports = {
     { name: 'Bowling', line: 'Ten pins, one clean line.' },
   ],
 };
+
+/** Venus signposts. Each value restates something above (location, role, résumé summary). [chat] */
+export const signposts = [
+  { label: 'Based in', value: 'Ahmedabad, India' },
+  { label: 'Role', value: 'Full Stack Developer' },
+  { label: 'Experience', value: '3 years' },
+];
+
+/** Venus: little models for the things Valay loves (from favourites.loves, plus chai). [chat] */
+export const loveModels: { love: string; model: 'car' | 'planet' | 'mountain' | 'island' | 'tree' | 'chai' }[] = [
+  { love: 'F1', model: 'car' },
+  { love: 'Space and astronomy', model: 'planet' },
+  { love: 'Mountains', model: 'mountain' },
+  { love: 'Islands with mountains and beaches', model: 'island' },
+  { love: 'Nature', model: 'tree' },
+  { love: 'Chai', model: 'chai' },
+];
+
+/** Jupiter's Great Red Spot: the core stack (from the résumé summary). [chat] */
+export const coreStack = ['React', 'TypeScript', 'Node.js', 'NestJS', 'AWS'];

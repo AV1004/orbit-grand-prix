@@ -1,12 +1,12 @@
 /**
  * The only flat UI on screen: a corner cluster of icon buttons (back, theme,
- * sound, orbit speed, recruiter mode) with aria-labels and tooltips, the
- * first-visit "Tap a planet" hint, and a black fade used for reduced-motion cuts.
+ * sound, orbit speed, recruiter mode) with aria-labels and no visible text,
+ * and a black fade used for skips and reduced-motion cuts.
  */
 import type { Speed, Theme } from '../utils/prefs.ts';
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${d}</svg>`;
-const ICON = {
+export const ICON = {
   back: svg('<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
   real: svg('<circle cx="12" cy="12" r="5" fill="currentColor"/><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g>'),
   holo: svg('<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="8.5" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.2"/><ellipse cx="12" cy="12" rx="3.4" ry="8.5" fill="none" stroke="currentColor" stroke-width="1.2"/>'),
@@ -17,6 +17,7 @@ const ICON = {
   normal: svg('<path d="M3.5 5l8 7-8 7zM12 5l8 7-8 7z" fill="currentColor"/>'),
   fast: svg('<path d="M2 6l6 6-6 6zM8.5 6l6 6-6 6zM15 6l6 6-6 6z" fill="currentColor"/>'),
   recruiter: svg('<rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
+  play: svg('<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>'),
 };
 const SPEED_LABEL: Record<Speed, string> = { pause: 'Orbits paused', slow: 'Orbit speed: slow', normal: 'Orbit speed: normal', fast: 'Orbit speed: fast' };
 
@@ -34,7 +35,6 @@ export class Corner {
   private readonly theme: HTMLButtonElement;
   private readonly sound: HTMLButtonElement;
   private readonly speed: HTMLButtonElement;
-  private readonly hint: HTMLElement;
   private readonly fade: HTMLElement;
 
   constructor(parent: HTMLElement, h: CornerHandlers) {
@@ -45,7 +45,7 @@ export class Corner {
       <button type="button" class="ic ic-theme"></button>
       <button type="button" class="ic ic-sound"></button>
       <button type="button" class="ic ic-speed"></button>
-      <button type="button" class="ic ic-recruiter" aria-label="Recruiter mode: the whole portfolio as a simple page" data-tip="Recruiter mode">${ICON.recruiter}</button>`;
+      <button type="button" class="ic ic-recruiter" aria-label="Recruiter mode: the whole portfolio as a simple page">${ICON.recruiter}</button>`;
     parent.appendChild(this.root);
     this.back = this.root.querySelector('.ic-back')!;
     this.theme = this.root.querySelector('.ic-theme')!;
@@ -53,18 +53,11 @@ export class Corner {
     this.speed = this.root.querySelector('.ic-speed')!;
     this.back.innerHTML = ICON.back;
     this.back.setAttribute('aria-label', 'Back to the whole solar system (Esc)');
-    this.back.dataset.tip = 'Back (Esc)';
     this.back.addEventListener('click', h.onBack);
     this.theme.addEventListener('click', h.onTheme);
     this.sound.addEventListener('click', h.onSound);
     this.speed.addEventListener('click', h.onSpeed);
     this.root.querySelector('.ic-recruiter')!.addEventListener('click', h.onRecruiter);
-
-    this.hint = document.createElement('p');
-    this.hint.className = 'hint';
-    this.hint.setAttribute('role', 'status');
-    this.hint.hidden = true;
-    parent.appendChild(this.hint);
 
     this.fade = document.createElement('div');
     this.fade.className = 'fadecut';
@@ -77,27 +70,20 @@ export class Corner {
     const next = t === 'real' ? 'Hologram' : 'Real';
     this.theme.innerHTML = t === 'real' ? ICON.holo : ICON.real;
     this.theme.setAttribute('aria-label', `Theme: ${t === 'real' ? 'Real' : 'Hologram'}. Switch to ${next}`);
-    this.theme.dataset.tip = `${next} theme`;
   }
   setSound(on: boolean): void {
     this.sound.innerHTML = on ? ICON.soundOn : ICON.soundOff;
     this.sound.setAttribute('aria-label', on ? 'Sound on. Turn off' : 'Sound off. Turn on');
     this.sound.setAttribute('aria-pressed', String(on));
-    this.sound.dataset.tip = on ? 'Sound on' : 'Sound off';
   }
   setSpeed(s: Speed): void {
     this.speed.innerHTML = ICON[s];
     this.speed.setAttribute('aria-label', `${SPEED_LABEL[s]}. Change`);
-    this.speed.dataset.tip = SPEED_LABEL[s];
-  }
-  showHint(text: string | null): void {
-    if (text) { this.hint.textContent = text; this.hint.hidden = false; requestAnimationFrame(() => this.hint.classList.add('on')); }
-    else { this.hint.classList.remove('on'); window.setTimeout(() => (this.hint.hidden = true), 400); }
   }
   /** Black dip for reduced-motion "cuts": fades out, runs `mid`, fades back in. */
   cut(mid: () => void): void {
     this.fade.classList.add('on');
     window.setTimeout(() => { mid(); this.fade.classList.remove('on'); }, 260);
   }
-  dispose(): void { this.root.remove(); this.hint.remove(); this.fade.remove(); }
+  dispose(): void { this.root.remove(); this.fade.remove(); }
 }
