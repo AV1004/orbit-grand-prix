@@ -14,7 +14,7 @@ import { mulberry32 } from '../utils/noise.ts';
 import type { Quality } from '../utils/quality.ts';
 
 /** Height-map relief at low-poly detail: half the textured-sphere value, or the facets turn spiky. */
-const RELIEF = 0.5;
+const RELIEF = 0.35;
 const D2R = Math.PI / 180;
 
 export interface Body {
@@ -74,7 +74,7 @@ export async function buildSystem(base: string, quality: Quality, onProgress: (p
   root.name = 'system';
   const bodies = new Map<BodyKey, Body>();
   const orbitMaterial = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false });
-  const detailDrop = quality.tier === 'low' ? 1 : 0;
+  const detailDrop = 0;
   const disposables: { dispose(): void }[] = [orbitMaterial, ...Object.values(maps)];
 
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });

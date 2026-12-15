@@ -1,6 +1,6 @@
 /**
  * The only flat UI on screen: a corner cluster of icon buttons (back, theme,
- * sound, orbit speed, recruiter mode) with aria-labels and no visible text,
+ * sound, orbit speed, story mode, recruiter mode) with aria-labels and no visible text,
  * and a black fade used for skips and reduced-motion cuts.
  */
 import type { Speed, Theme } from '../utils/prefs.ts';
@@ -17,6 +17,7 @@ export const ICON = {
   normal: svg('<path d="M3.5 5l8 7-8 7zM12 5l8 7-8 7z" fill="currentColor"/>'),
   fast: svg('<path d="M2 6l6 6-6 6zM8.5 6l6 6-6 6zM15 6l6 6-6 6z" fill="currentColor"/>'),
   recruiter: svg('<rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
+  story: svg('<circle cx="5" cy="17" r="2.2" fill="currentColor"/><circle cx="12" cy="7" r="2.2" fill="currentColor"/><circle cx="19" cy="15" r="2.2" fill="currentColor"/><path d="M6.4 15.3l4.3-6.4M13.4 8.6l4.3 4.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 2.2"/>'),
   play: svg('<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>'),
 };
 const SPEED_LABEL: Record<Speed, string> = { pause: 'Orbits paused', slow: 'Orbit speed: slow', normal: 'Orbit speed: normal', fast: 'Orbit speed: fast' };
@@ -27,6 +28,7 @@ export interface CornerHandlers {
   onSound(): void;
   onSpeed(): void;
   onRecruiter(): void;
+  onStory(): void;
 }
 
 export class Corner {
@@ -36,6 +38,7 @@ export class Corner {
   private readonly sound: HTMLButtonElement;
   private readonly speed: HTMLButtonElement;
   private readonly fade: HTMLElement;
+  private readonly story: HTMLButtonElement;
 
   constructor(parent: HTMLElement, h: CornerHandlers) {
     this.root = document.createElement('div');
@@ -45,6 +48,7 @@ export class Corner {
       <button type="button" class="ic ic-theme"></button>
       <button type="button" class="ic ic-sound"></button>
       <button type="button" class="ic ic-speed"></button>
+      <button type="button" class="ic ic-story" aria-pressed="false" aria-label="Story mode: visit every planet in order">${ICON.story}</button>
       <button type="button" class="ic ic-recruiter" aria-label="Recruiter mode: the whole portfolio as a simple page">${ICON.recruiter}</button>`;
     parent.appendChild(this.root);
     this.back = this.root.querySelector('.ic-back')!;
@@ -58,6 +62,8 @@ export class Corner {
     this.sound.addEventListener('click', h.onSound);
     this.speed.addEventListener('click', h.onSpeed);
     this.root.querySelector('.ic-recruiter')!.addEventListener('click', h.onRecruiter);
+    this.story = this.root.querySelector('.ic-story')!;
+    this.story.addEventListener('click', h.onStory);
 
     this.fade = document.createElement('div');
     this.fade.className = 'fadecut';
@@ -65,6 +71,11 @@ export class Corner {
     parent.appendChild(this.fade);
   }
 
+  setStory(on: boolean): void {
+    this.story.setAttribute('aria-pressed', String(on));
+    this.story.setAttribute('aria-label', on ? 'Story mode on. Stop' : 'Story mode: visit every planet in order');
+    this.story.classList.toggle('active', on);
+  }
   setBack(visible: boolean): void { this.back.hidden = !visible; }
   setTheme(t: Theme): void {
     const next = t === 'real' ? 'Hologram' : 'Real';

@@ -44,11 +44,23 @@ export function facetedSphere(r: number, detail: number, height?: HeightMap, rel
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.deleteAttribute('uv');
+  // each triangle's centre direction: the material samples ONE colour per facet
+  const face = new Float32Array(p.count * 3), a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i).add(b.fromBufferAttribute(p, i + 1)).add(b.fromBufferAttribute(p, i + 2)).normalize();
+    for (let j = 0; j < 3; j++) face.set([a.x, a.y, a.z], (i + j) * 3);
+  }
+  g.setAttribute('aFace', new THREE.BufferAttribute(face, 3));
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;
 }
 
+/** Mip level for one-colour-per-facet sampling: an average over the facet, not one noisy texel. */
+const FACET_LOD = '5.0';
+const FACET = /* glsl */ `
+  vec3 fcd = normalize(vFace);
+  vec2 fuv = vec2(fract(atan(fcd.z, -fcd.x) / (2.0 * PI)), 0.5 + asin(clamp(fcd.y, -1.0, 1.0)) / PI);`;
 const EQUIRECT = /* glsl */ `
   vec3 eqd = normalize(vObjPos);
   vec2 euv = vec2(atan(eqd.z, -eqd.x) / (2.0 * PI), 0.5 + asin(clamp(eqd.y, -1.0, 1.0)) / PI);
@@ -76,12 +88,12 @@ export function planetMaterial(o: PlanetMatOpts): THREE.Material {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSunView = sunView;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vObjPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObjPos = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vObjPos;\nvarying vec3 vFace;\nattribute vec3 aFace;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObjPos = position;\nvFace = aFace;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vObjPos;\nuniform vec3 uSunView;')
-      .replace('#include <map_fragment>', `${EQUIRECT}
-        vec4 texel = textureGrad(map, euv, gdx, gdy);
+      .replace('#include <common>', '#include <common>\nvarying vec3 vObjPos;\nvarying vec3 vFace;\nuniform vec3 uSunView;')
+      .replace('#include <map_fragment>', `${EQUIRECT}${FACET}
+        vec4 texel = textureLod(map, fuv, ${FACET_LOD});
         ${o.cloud ? 'diffuseColor.a *= texel.r * texel.a;' : 'diffuseColor *= texel;'}`);
     if (o.night) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `

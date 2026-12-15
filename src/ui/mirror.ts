@@ -5,10 +5,12 @@
  *     focusing one highlights that planet in 3D
  *   - a live region with the open section as real HTML (links work)
  *
- * It is visually hidden, but whatever has keyboard focus pops up as a small
- * pill at the bottom of the screen so sighted keyboard users see where they are.
+ * It is fully offscreen; the focused planet glows in 3D instead. Once a
+ * planet is open, focus moves to the live region and the arrow keys step
+ * through its phases.
  */
 import { BODIES, type BodyKey } from '../space/bodies.ts';
+import { PHASES } from '../space/phases.ts';
 import { contact, education, favourites, profile, projects, skills, sports } from '../content/portfolio.ts';
 import { aboutHTML, contactHTML, esc, experienceHTML, moreProjectsHTML, projectCardHTML } from './sections.ts';
 
@@ -66,7 +68,7 @@ export class Mirror {
     this.nav.addEventListener('focusout', () => h.onFocusBody(null));
     this.nav.addEventListener('click', (e) => {
       const k = (e.target as HTMLElement).closest<HTMLElement>('[data-body]')?.dataset.body as BodyKey | undefined;
-      if (k) h.onOpen(k);
+      if (k) { h.onOpen(k); this.region.focus(); }
     });
     this.nav.addEventListener('keydown', (e) => {
       const i = this.buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -83,9 +85,14 @@ export class Mirror {
     this.buttons[(i + dir + this.buttons.length) % this.buttons.length]!.focus();
   }
 
-  show(key: BodyKey | null): void {
-    this.region.innerHTML = key ? mirrorHTML(key, this.base) : '';
+  /** The current phase's words (aria-live). */
+  show(key: BodyKey | null, phase = 0): void {
+    const ph = key ? PHASES[key][phase] : null;
+    const html = ph ? ph.sr(this.base) : '';
+    if (this.region.innerHTML !== html) this.region.innerHTML = html;
   }
+
+  inNav(el: Element): boolean { return this.nav.contains(el); }
 
   focusBody(key: BodyKey): void { this.buttons.find((b) => b.dataset.body === key)?.focus(); }
 

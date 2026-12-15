@@ -24,6 +24,8 @@ import { damp, smootherstep } from './springs.ts';
 import { DebugOverlay } from './debug.ts';
 import { Input } from './input.ts';
 import { sunView } from './materials.ts';
+import { PHASES, ROUTE, phaseCount } from './phases.ts';
+import { Dots, TapHint } from '../ui/dots.ts';
 import { Loader } from '../ui/loader.ts';
 import { Corner } from '../ui/corner.ts';
 import { Mirror } from '../ui/mirror.ts';
@@ -125,8 +127,17 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
 
   // overview camera (Sun frame): spherical angles, eased by the springs
   const home = { theta: 0.62, phi: 1.12, dist: 128 };
-  // planet camera: drag offsets around the default shot
+  // planet camera: drag offsets around the current phase's shot
   const look = { yaw: 0, pitch: 0, zoom: 1 };
+  // ---- story state ----
+  /** Current phase of `dest`. */
+  let phase = 0;
+  let story = false;
+  let storyIdx = 0;
+  /** Auto-play (long press): steps on its own every few seconds. */
+  let auto = false;
+  let autoT = 0;
+  const AUTO_STEP = 5.5;
 
   // ---- the name, very faint above the Sun (overview only) ------------------------
   const title = new THREE.Group();
@@ -138,6 +149,15 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
   await Promise.all([syncText(titleName), syncText(titleRole)]);
   let titleFade = 0;
   const unTitleTheme = onUITheme(() => { titleName.color = palette().ink; titleRole.color = palette().mute; });
+
+  // ---- first visit: a pulsing ring around the Sun (plus a tap glyph in the DOM) -----
+  const hintRing = new THREE.Mesh(
+    new THREE.RingGeometry(1, 1.045, 96),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
+  );
+  hintRing.renderOrder = 5;
+  ui.add(hintRing);
+  let hintFade = 0;
 
   // ---- geometry helpers ------------------------------------------------------------
   /** Radius the shot frames: the body plus its rings. */
@@ -180,8 +200,9 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
       centerOf(k, tmp3);
       theta = Math.atan2(-tmp3.x, -tmp3.z) + (k === 'earth' ? 70 : k === 'belt' ? 20 : 55) * D2R;
     }
-    const el = 18 * D2R + look.pitch;
-    outPos.setFromSphericalCoords(focusDist(k) * look.zoom, Math.PI / 2 - el, theta + look.yaw);
+    const ps = PHASES[k][Math.min(phase, phaseCount(k) - 1)]!.shot;
+    const el = ps.el * D2R + look.pitch;
+    outPos.setFromSphericalCoords(focusDist(k) * ps.zoom * look.zoom, Math.PI / 2 - el, theta + ps.yaw + look.yaw);
     // ringed planets: keep at least ~26° above (or below) the ring plane, so the rings read
     const body = sys.bodies.get(k);
     if (body?.def.ring) {
@@ -259,8 +280,76 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     cam.rebase(tmp);
     cam.smooth = 0.45; cam.lookSmooth = 0.35;
     corner.setBack(k !== null);
-    mirror.show(k);
     setBodyGlow();
+    autoT = 0;
+    syncUI();
+  }
+
+  // ---- phases, story, progress -----------------------------------------------------
+  function syncUI(): void {
+    const at = mode === 'planet' || (mode === 'flight' && dest !== null);
+    dots.set(at && dest ? phaseCount(dest) : 0, phase);
+    dots.setTrack(story ? ROUTE.length : 0, storyIdx);
+    dots.setAuto(auto);
+    if (mode !== 'flight') mirror.show(dest, phase);
+    const hash = dest && mode === 'planet' ? `#${dest}/${phase + 1}` : '';
+    if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname + location.search);
+  }
+
+  function setPhase(i: number): void {
+    if (!dest || mode !== 'planet') return;
+    const n = phaseCount(dest);
+    i = THREE.MathUtils.clamp(i, 0, n - 1);
+    if (i === phase) return;
+    phase = i;
+    look.yaw = 0; look.pitch = 0; look.zoom = 1;
+    beginBlend(reducedMotion ? 0.4 : 1.3);
+    autoT = 0;
+    audio.click();
+    syncUI();
+  }
+
+  function next(): void {
+    if (mode === 'flight') { skip(); return; }
+    if (mode !== 'planet' || !dest) return;
+    if (phase < phaseCount(dest) - 1) { setPhase(phase + 1); return; }
+    if (story) {
+      if (storyIdx < ROUTE.length - 1) { storyIdx++; go(ROUTE[storyIdx]!, 0); }
+      else { stopStory(); goHome(); }
+      return;
+    }
+    goHome();
+  }
+
+  function prev(): void {
+    if (mode === 'flight') { skip(); return; }
+    if (mode !== 'planet' || !dest) return;
+    if (phase > 0) { setPhase(phase - 1); return; }
+    if (story && storyIdx > 0) {
+      storyIdx--;
+      const k = ROUTE[storyIdx]!;
+      go(k, phaseCount(k) - 1);
+    }
+  }
+
+  function startStory(): void {
+    story = true;
+    storyIdx = 0;
+    corner.setStory(true);
+    if (dest === 'sun' && mode === 'planet') { setPhase(0); syncUI(); } else go('sun', 0);
+    syncUI();
+  }
+  function stopStory(): void {
+    story = false;
+    auto = false;
+    corner.setStory(false);
+    syncUI();
+  }
+  function setAuto(on: boolean): void {
+    auto = on;
+    autoT = 0;
+    if (on && !story) startStory();
+    syncUI();
   }
 
   function arrive(): void {
@@ -295,10 +384,11 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     });
   }
 
-  function go(k: Dest): void {
+  function go(k: Dest, toPhase = 0): void {
     if (mode === 'loading') return;
-    if (k === dest && mode !== 'flight') return;
+    if (k === dest && mode !== 'flight') { if (k) setPhase(toPhase); return; }
     if (mode === 'flight') { flight?.finish(); arrive(); }
+    phase = k ? THREE.MathUtils.clamp(toPhase, 0, phaseCount(k) - 1) : 0;
     audio.click();
     input.clearHover();
     if (!prefs.hinted()) prefs.setHinted();
@@ -325,6 +415,7 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     const from = park ? park.pos.clone() : ship.group.position.clone();
     const heading = park ? park.dir.clone() : tmp.set(0, 0, -1).applyQuaternion(ship.group.quaternion).clone();
     startFlight(k, from, heading);
+    syncUI();
   }
   const goHome = (): void => go(null);
 
@@ -447,20 +538,23 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
 
   // ---- UI chrome --------------------------------------------------------------------
   const corner = new Corner(container, {
-    onBack: () => goHome(),
+    onBack: () => { if (story) stopStory(); goHome(); },
+    onStory: () => { if (story) stopStory(); else startStory(); },
     onTheme: () => applyTheme(theme === 'real' ? 'holo' : 'real'),
     onSound: () => { void audio.setEnabled(!audio.enabled); corner.setSound(audio.enabled); },
     onSpeed: () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]!; prefs.setSpeed(speed); corner.setSpeed(speed); audio.click(); },
     onRecruiter: () => opts.onRecruiterMode(),
   });
   corner.root.hidden = true;
+  const dots = new Dots(container);
+  const tapHint = new TapHint(container);
   corner.setSpeed(speed);
   corner.setSound(audio.enabled);
 
   const mirror = new Mirror(container, base, {
     onFocusBody: (k) => { kbHighlight = k; setBodyGlow(); },
-    onOpen: (k) => go(k),
-    onBack: () => goHome(),
+    onOpen: (k) => { if (story) stopStory(); go(k); },
+    onBack: () => { if (story) stopStory(); goHome(); },
   });
 
   function applyTheme(t: Theme): void {
@@ -477,19 +571,22 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
   applyTheme(theme);
 
   // ---- input ---------------------------------------------------------------------
-  const settled = (): boolean => mode === 'system' || mode === 'planet';
   const input = new Input(renderer.domElement, {
     hitTest: (ndc) => {
-      if (!settled()) return null;
+      // at a planet, taps step through its phases (scene objects join in Phase 4)
+      if (mode !== 'system') return null;
       const hit = pickBody(ndc);
       if (!hit) return null;
       return { onTap: () => go(hit.key), hover: (on: boolean) => { setBodyGlow(on ? hit.key : null); audio.hover(on); }, drag: 'camera', key: hit.key };
     },
-    onTapEmpty: () => {},
+    onTapEmpty: (x01) => { if (mode === 'planet') { if (x01 < 1 / 3) prev(); else next(); } },
     onAnyTap: () => {
+      if (!prefs.hinted()) prefs.setHinted();
+      if (auto) { auto = false; syncUI(); return true; } // a tap stops auto-play, and only that
       if (mode === 'flight') { skip(); return true; }
       return false;
     },
+    onLongPress: () => { if (mode === 'planet' || mode === 'system') setAuto(!auto); },
     orbit: (dx, dy) => {
       if (mode === 'system') {
         home.theta -= dx * 0.005;
@@ -512,13 +609,22 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     const target = e.target as HTMLElement;
     const inMirror = mirror.root.contains(target);
     if (e.key === 'Escape') {
+      if (auto) { auto = false; syncUI(); }
       if (mode === 'flight') { skip(); return; }
+      if (story) stopStory();
       if (dest) { const was = dest; goHome(); if (inMirror) mirror.focusBody(was); }
       return;
     }
-    if (inMirror || target.closest('button, a, input')) return;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); mirror.step(kbHighlight ?? dest, 1); }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); mirror.step(kbHighlight ?? dest, -1); }
+    if (mirror.inNav(target) || target.closest('a, input, textarea, select')) return;
+    // a focused corner button keeps Space/Enter for itself; arrows still step
+    if (target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
+    const fwd = e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'PageDown';
+    const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp';
+    if (!fwd && !back) return;
+    e.preventDefault();
+    if (auto) { auto = false; syncUI(); }
+    if (mode === 'planet' || mode === 'flight') { if (fwd) next(); else prev(); return; }
+    if (e.key !== ' ' && mode === 'system') mirror.step(kbHighlight ?? dest, fwd ? 1 : -1);
   };
   addEventListener('keydown', onKey);
 
@@ -563,6 +669,20 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     }
     ship.update(dt, time);
 
+    // auto-play: one step every few seconds once settled
+    if (auto && mode === 'planet') { autoT += dt; if (autoT > AUTO_STEP) { autoT = 0; next(); } }
+
+    // first-visit hint, around the Sun at the overview
+    hintFade += (((mode === 'system' && !prefs.hinted()) ? 1 : 0) - hintFade) * Math.min(1, dt * 2.5);
+    hintRing.visible = hintFade > 0.01;
+    if (hintRing.visible) {
+      const pulse = (time * 0.6) % 1;
+      hintRing.position.set(0, 0, 0);
+      hintRing.quaternion.copy(camera.quaternion);
+      hintRing.scale.setScalar(bodyDef('sun').r * (1.45 + pulse * 0.55));
+      hintRing.material.opacity = hintFade * (1 - pulse) * 0.85;
+    }
+
     // the name fades in only at the overview, and stays very faint
     titleFade += ((mode === 'system' ? 1 : 0) - titleFade) * Math.min(1, dt * 2);
     title.visible = titleFade > 0.01;
@@ -574,6 +694,15 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
       titleName.fillOpacity = titleFade * 0.32;
       titleRole.fillOpacity = titleFade * 0.24;
     }
+  }
+
+  /** Place the DOM tap glyph next to the Sun on screen. */
+  function placeTapHint(): void {
+    const show = hintFade > 0.5;
+    if (!show) { tapHint.place(-100, -100, false); return; }
+    ndcV.set(0, 0, 0).project(camera);
+    const rPx = bodyDef('sun').r * (H / 2) / (camera.position.length() * Math.tan((camera.fov * D2R) / 2));
+    tapHint.place((ndcV.x * 0.5 + 0.5) * W + rPx * 0.75, (-ndcV.y * 0.5 + 0.5) * H + rPx * 0.75, true);
   }
 
   function render(dt: number): void {
@@ -592,6 +721,7 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     raf = requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 0.05);
     if (!paused) update(dt);
+    placeTapHint();
     input.frame();
     render(dt);
     watchdog(dt);
@@ -618,6 +748,7 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     corner.root.hidden = false;
     home.dist = homeDist();
     const done = () => { watching = true; };
+    const link = parseHash();
     if (reducedMotion) {
       mode = 'system';
       park = new ParkingOrbit(() => tmp2.set(0, 0, 0), new THREE.Vector3(HOME_PARK, 1, 0), new THREE.Vector3(0, 0, -1), 0.3);
@@ -625,6 +756,7 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
       placeShip(0); ship.face(park.dir);
       settle(null); aimCamera(); cam.rebase(origin.set(0, 0, 0)); cam.update(0, origin); cam.snap();
       done();
+      if (link) go(link.k, link.phase);
       return;
     }
     const nep = sys.worldPos('neptune', new THREE.Vector3());
@@ -635,7 +767,8 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     ship.pose(from, heading, 1, 0.86, 0); ship.face(heading);
     mode = 'loading'; // so startFlight rebases from a clean frame
     cam.origin.copy(from);
-    startFlight(null, from, heading, done);
+    if (link) phase = link.phase;
+    startFlight(link ? link.k : null, from, heading, done);
     blend.D = 0;
     aimCamera();
     // start a little behind the chase position, so the first moment settles in
@@ -643,6 +776,21 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     cam.snap();
     audio.whoosh();
   };
+
+  /** Deep links: #mars/3 opens Mars at its third phase. */
+  function parseHash(): { k: BodyKey; phase: number } | null {
+    const m = /^#([a-z]+)(?:\/(\d+))?$/.exec(location.hash);
+    if (!m) return null;
+    const k = m[1] as BodyKey;
+    if (!(k in PHASES)) return null;
+    return { k, phase: THREE.MathUtils.clamp(Number(m[2] ?? 1) - 1, 0, phaseCount(k) - 1) };
+  }
+  const onHash = () => {
+    if (mode === 'loading') return;
+    const link = parseHash();
+    if (link) go(link.k, link.phase); else if (dest) goHome();
+  };
+  addEventListener('hashchange', onHash);
 
   const onVis = () => { if (!document.hidden) clock.getDelta(); };
   document.addEventListener('visibilitychange', onVis);
@@ -652,7 +800,8 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     (window as unknown as { __vo: unknown }).__vo = {
       go: (k: string | null) => go(k as Dest),
       skip,
-      state: () => ({ mode, dest, flight: flight ? { t: flight.t, T: flight.T, s: flight.s, length: flight.length } : null }),
+      next, prev, startStory, stopStory, setAuto,
+      state: () => ({ mode, dest, phase, story, storyIdx, auto, hash: location.hash, flight: flight ? { t: flight.t, T: flight.T, s: flight.s, length: flight.length } : null }),
       setSpeed: (s: Speed) => { speed = s; corner.setSpeed(s); },
       pause: (p: boolean) => { paused = p; },
       /** Advance n fixed steps without rendering; returns camera, look and ship positions per step. */
@@ -675,6 +824,9 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
       cancelAnimationFrame(raf);
       ro.disconnect();
       removeEventListener('keydown', onKey);
+      removeEventListener('hashchange', onHash);
+      dots.dispose(); tapHint.dispose();
+      hintRing.geometry.dispose(); hintRing.material.dispose();
       document.removeEventListener('visibilitychange', onVis);
       input.dispose();
       unTitleTheme();

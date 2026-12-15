@@ -45,6 +45,15 @@ Exactly the preview's recipe: icosahedron detail 4–5 (6 for the Sun and gas gi
 - **First visit:** a pulsing ring around the Sun and an animated tap glyph; both vanish after the first tap.
 - **Screen readers:** the offscreen mirror always holds the current phase's words (`aria-live`), plus the planet list for keyboard users.
 
+### Close-ups per phase (requested at the Phase 3 checkpoint)
+Each tap moves the camera to the actual object of that phase on the planet's
+surface (the dome, the billboard, the stall), a close, low shot over the little
+world, instead of re-framing the whole planet. A phase's shot gets a surface
+anchor (lat/lon on the planet, height, distance); the planet's spin eases to a
+stop while you are there so the objects hold still. Planets are deliberately
+chunky low-poly (icosahedron detail 3-4, one flat colour per facet) so the
+objects on them read clearly and feel touchable.
+
 ## 5. Planet phases (all words from `portfolio.ts`)
 | Body | Phases |
 |---|---|

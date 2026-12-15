@@ -1,7 +1,9 @@
 /**
  * Pointer input → intentions.
  *
- *   tap                         pick (screen-space, generous margins)
+ *   tap                         pick (screen-space, generous margins), else
+ *                               report where it landed (left third / right two-thirds)
+ *   long press                  held still ~0.6 s
  *   one-finger / mouse drag     orbit the camera, or spin the open content
  *                               when the drag starts on it
  *   two-finger drag             spin the open content
@@ -15,7 +17,10 @@ export type DragTarget = 'camera' | 'content';
 export interface InputHandlers {
   /** Ray-pick under a screen point. */
   hitTest(ndc: THREE.Vector2): { onTap?: () => void; hover?: (on: boolean) => void; drag: DragTarget; key?: unknown } | null;
-  onTapEmpty(): void;
+  /** A tap that hit nothing pickable; x01/y01 are 0..1 across the canvas. */
+  onTapEmpty(x01: number, y01: number): void;
+  /** Finger or mouse held still (~0.6 s). */
+  onLongPress(): void;
   /** Any tap (used to skip flights and the intro). Return true to swallow it. */
   onAnyTap(): boolean;
   orbit(dx: number, dy: number): void;
@@ -35,6 +40,8 @@ export class Input {
   private hovered: { hover?: (on: boolean) => void; key?: unknown } | null = null;
   private readonly ndc = new THREE.Vector2();
   private lastMove: PointerEvent | null = null;
+  private pressTimer = 0;
+  private longFired = false;
 
   constructor(el: HTMLElement, h: InputHandlers) {
     this.el = el; this.h = h;
@@ -44,6 +51,7 @@ export class Input {
     el.addEventListener('pointercancel', this.cancel);
     el.addEventListener('pointerleave', this.leave);
     el.addEventListener('wheel', this.wheel, { passive: false });
+    el.addEventListener('contextmenu', this.noMenu);
   }
 
   private toNdc(x: number, y: number): THREE.Vector2 {
@@ -57,6 +65,11 @@ export class Input {
     this.h.onInteract();
     if (this.pointers.size === 1) {
       this.moved = false;
+      this.longFired = false;
+      window.clearTimeout(this.pressTimer);
+      this.pressTimer = window.setTimeout(() => {
+        if (!this.moved && this.pointers.size === 1) { this.longFired = true; this.h.onLongPress(); }
+      }, 600);
       this.dragTarget = this.h.hitTest(this.toNdc(e.clientX, e.clientY))?.drag ?? 'camera';
     } else if (this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()];
@@ -74,7 +87,7 @@ export class Input {
     }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
-    if (Math.hypot(p.x - p.sx, p.y - p.sy) > 7) this.moved = true;
+    if (Math.hypot(p.x - p.sx, p.y - p.sy) > 7) { this.moved = true; window.clearTimeout(this.pressTimer); }
     if (this.pointers.size === 1 && this.moved) {
       const t = this.dragTarget;
       if (t === 'camera') this.h.orbit(dx, dy);
@@ -93,17 +106,22 @@ export class Input {
   private readonly up = (e: PointerEvent) => {
     const p = this.pointers.get(e.pointerId);
     this.pointers.delete(e.pointerId);
+    window.clearTimeout(this.pressTimer);
     if (!p) return;
-    if (this.pointers.size === 0 && !this.moved && performance.now() - p.t < 600) {
+    if (this.pointers.size === 0 && !this.moved && !this.longFired) {
       if (this.h.onAnyTap()) return;
       const hit = this.h.hitTest(this.toNdc(e.clientX, e.clientY));
       if (hit?.onTap) hit.onTap();
-      else this.h.onTapEmpty();
+      else {
+        const r = this.el.getBoundingClientRect();
+        this.h.onTapEmpty((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      }
     }
     if (this.pointers.size < 2) this.pinchDist = 0;
   };
 
-  private readonly cancel = (e: PointerEvent) => { this.pointers.delete(e.pointerId); };
+  private readonly noMenu = (e: Event) => { e.preventDefault(); };
+  private readonly cancel = (e: PointerEvent) => { this.pointers.delete(e.pointerId); window.clearTimeout(this.pressTimer); };
   private readonly leave = () => { this.lastMove = null; this.setHover(null); };
 
   private readonly wheel = (e: WheelEvent) => {
@@ -136,5 +154,7 @@ export class Input {
     this.el.removeEventListener('pointercancel', this.cancel);
     this.el.removeEventListener('pointerleave', this.leave);
     this.el.removeEventListener('wheel', this.wheel);
+    this.el.removeEventListener('contextmenu', this.noMenu);
+    window.clearTimeout(this.pressTimer);
   }
 }

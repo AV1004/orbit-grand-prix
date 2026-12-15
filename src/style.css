@@ -45,7 +45,7 @@ body { line-height: 1.55; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---- 3D canvas + chrome ----------------------------------------------------------- */
-.space { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+.space { display: block; width: 100%; height: 100%; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 .corner {
   position: absolute; z-index: 5; top: calc(14px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right));
@@ -59,6 +59,7 @@ body { line-height: 1.55; }
 .ic svg { width: 20px; height: 20px; }
 .ic:hover { background: var(--soft); border-color: var(--accent); }
 .ic:active { transform: scale(.94); }
+.ic.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .ic-back { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); }
 .fadecut { position: absolute; inset: 0; z-index: 6; background: #000; opacity: 0; pointer-events: none; transition: opacity .25s; }
 .fadecut.on { opacity: 1; }
@@ -211,4 +212,34 @@ body { line-height: 1.55; }
 .debug {
   position: absolute; z-index: 30; left: 8px; bottom: 8px; margin: 0; padding: 8px 10px; border-radius: 6px;
   font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; color: #9effa8; background: rgba(0,0,0,.72); pointer-events: none; white-space: pre;
+}
+
+/* ---- progress dots (no words) ---------------------------------------------------- */
+.dots {
+  position: absolute; z-index: 4; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 9px; pointer-events: none; opacity: 0; transition: opacity .4s;
+}
+.dots.show { opacity: 1; }
+.dots-phases { display: flex; gap: 7px; }
+.dots-phases i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); opacity: .25; transition: opacity .3s, transform .3s; }
+.dots-phases i.done { opacity: .5; }
+.dots-phases i.on { opacity: 1; transform: scale(1.35); box-shadow: 0 0 8px var(--accent); }
+.dots.auto .dots-phases i.on { animation: dot-breathe 1.6s ease-in-out infinite; }
+@keyframes dot-breathe { 50% { transform: scale(1.8); opacity: .6; } }
+.dots-track { display: none; gap: 3px; }
+.dots.story .dots-track { display: flex; }
+.dots-track b { width: 14px; height: 2px; border-radius: 1px; background: var(--ink); opacity: .18; transition: opacity .3s; }
+.dots-track b.on { opacity: .8; }
+
+/* ---- first-visit tap glyph -------------------------------------------------------------- */
+.taphint { position: absolute; z-index: 4; left: 0; top: 0; width: 46px; height: 46px; margin: -8px 0 0 -18px; pointer-events: none; opacity: 0; transition: opacity .5s; }
+.taphint.on { opacity: .9; }
+.taphint svg { width: 100%; height: 100%; overflow: visible; }
+.taphint .finger { fill: var(--ink); stroke: var(--bg); stroke-width: 1.2; animation: tap-press 1.8s ease-in-out infinite; transform-origin: 20px 30px; }
+.taphint .ripple { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0; animation: tap-ripple 1.8s ease-out infinite; transform-origin: 20px 14px; }
+@keyframes tap-press { 0%, 40%, 100% { transform: none; } 20% { transform: translateY(3px) scale(.94); } }
+@keyframes tap-ripple { 0%, 18% { opacity: 0; transform: scale(.4); } 22% { opacity: .9; } 70%, 100% { opacity: 0; transform: scale(1.8); } }
+@media (prefers-reduced-motion: reduce) {
+  .dots.auto .dots-phases i.on, .taphint .finger, .taphint .ripple { animation: none; }
+  .taphint .ripple { opacity: .6; }
 }
