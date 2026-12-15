@@ -101,10 +101,10 @@ const linkBits = [
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>${esc(profile.name)}: Resume</title>
 <style>
-  @page { size: A4; margin: 8mm 11mm; }
+  @page { size: A4; margin: 7mm 10mm; }
   * { box-sizing: border-box; }
   body { font-family: 'Latin Modern Roman', 'CMU Serif', 'Liberation Serif', 'Times New Roman', serif;
-         font-size: 9pt; line-height: 1.19; color: #111; margin: 0; }
+         font-size: 8.5pt; line-height: 1.14; color: #111; margin: 0; }
   a { color: #1a3fd6; text-decoration: none; }
   h1 { text-align: center; font-size: 18pt; letter-spacing: .06em; margin: 0 0 2pt; }
   .contact { text-align: center; margin: 0 0 1pt; }
