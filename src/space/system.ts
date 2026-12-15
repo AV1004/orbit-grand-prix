@@ -32,6 +32,8 @@ export interface Body {
   glowTarget: number;
   /** extra manual spin from drags */
   spinOffset: number;
+  /** 0..1 multiplier on the spin, eased by the app (0 while you visit its scene). */
+  spinRate: number;
 }
 
 export interface System {
@@ -91,7 +93,7 @@ export async function buildSystem(base: string, quality: Quality, onProgress: (p
     hit.scale.setScalar(Math.max(def.r * 1.5, def.key === 'sun' ? def.r : 1.3));
     hit.userData.body = def.key;
     holder.add(hit);
-    const b: Body = { def, plane, holder, tilt, spin, mesh: null, rim: null, hit, angle: def.start * D2R, glow: 0, glowTarget: 0, spinOffset: 0 };
+    const b: Body = { def, plane, holder, tilt, spin, mesh: null, rim: null, hit, angle: def.start * D2R, glow: 0, glowTarget: 0, spinOffset: 0, spinRate: 1 };
     bodies.set(def.key, b);
     return b;
   }
@@ -102,6 +104,24 @@ export async function buildSystem(base: string, quality: Quality, onProgress: (p
     const g = new THREE.BufferGeometry().setFromPoints(pts);
     disposables.push(g);
     plane.add(new THREE.Line(g, orbitMaterial));
+  }
+
+  /**
+   * Earth turns with the real clock: the longitude where it is noon right now
+   * (UTC) faces the Sun, so day and night on the globe match the real world.
+   */
+  const lonV = new THREE.Vector3(), sunL = new THREE.Vector3(), q = new THREE.Quaternion();
+  function earthUTC(b: Body): void {
+    const now = new Date();
+    const hours = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
+    const subsolar = (12 - hours) * 15; // degrees east
+    const a = ((subsolar + 180) * Math.PI) / 180;
+    lonV.set(-Math.cos(a), 0, Math.sin(a));
+    // the Sun's direction in the tilt frame
+    b.holder.getWorldPosition(sunL).negate();
+    b.tilt.getWorldQuaternion(q).invert();
+    sunL.applyQuaternion(q);
+    b.spin.rotation.y = Math.atan2(lonV.z, lonV.x) - Math.atan2(sunL.z, sunL.x);
   }
 
   // ---- Sun ----
@@ -220,7 +240,8 @@ export async function buildSystem(base: string, quality: Quality, onProgress: (p
           b.angle += (d.key === 'moon' ? (2 * Math.PI) / MOON_ORBIT.period : angularSpeed(d.d)) * sdt;
           b.holder.position.set(Math.cos(b.angle) * d.d, 0, Math.sin(b.angle) * d.d);
         }
-        b.spin.rotation.y += d.spin * sdt;
+        if (d.key === 'earth') earthUTC(b);
+        else b.spin.rotation.y += d.spin * sdt * b.spinRate;
         if (b.spinOffset) { b.spin.rotation.y += b.spinOffset; b.spinOffset = 0; }
         b.glow += (b.glowTarget - b.glow) * Math.min(1, dt * 8);
         if (b.rim) b.rim.material.uniforms.uStrength!.value = b.glow * (d.key === 'sun' ? 0.7 : 0.9);

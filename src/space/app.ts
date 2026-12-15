@@ -26,6 +26,16 @@ import { Input } from './input.ts';
 import { sunView } from './materials.ts';
 import { PHASES, ROUTE, phaseCount } from './phases.ts';
 import { Dots, TapHint } from '../ui/dots.ts';
+import type { PlanetScene, SceneCtx, SceneFactory } from '../scenes/kit.ts';
+import type { Pickable } from '../ui/card3d.ts';
+
+/** Planet scenes, loaded on the first visit. */
+const SCENES: Partial<Record<BodyKey, () => Promise<{ default: SceneFactory }>>> = {
+  sun: () => import('../scenes/sun.ts'),
+  earth: () => import('../scenes/earth.ts'),
+  mars: () => import('../scenes/mars.ts'),
+  saturn: () => import('../scenes/saturn.ts'),
+};
 import { Loader } from '../ui/loader.ts';
 import { Corner } from '../ui/corner.ts';
 import { Mirror } from '../ui/mirror.ts';
@@ -138,6 +148,46 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
   let auto = false;
   let autoT = 0;
   const AUTO_STEP = 5.5;
+  // ---- planet scenes ----
+  const scenes = new Map<BodyKey, PlanetScene>();
+  const building = new Map<BodyKey, Promise<PlanetScene | null>>();
+  const pickables = new Map<THREE.Object3D, Pickable>();
+  let entered: BodyKey | null = null;
+  function ensureScene(k: BodyKey): Promise<PlanetScene | null> {
+    const have = building.get(k);
+    if (have) return have;
+    const load = SCENES[k];
+    const p = load ? load().then(async (m) => {
+      const ctx: SceneCtx = {
+        body: sys.bodies.get(k) ?? null, system: sys, ship, camera, base, reducedMotion,
+        pick: { add: (pk) => pickables.set(pk.object, pk), remove: (o) => pickables.delete(o) },
+        openUrl, click: () => audio.click(),
+      };
+      const sc = await m.default(ctx);
+      scenes.set(k, sc);
+      // arrived before it was ready: start its phase now
+      if (mode === 'planet' && dest === k) enterPhase();
+      return sc;
+    }).catch((e) => { console.error(e); return null; }) : Promise.resolve(null);
+    building.set(k, p);
+    return p;
+  }
+  /** Tell the current body's scene which phase is on (and the previous one that we left). */
+  function enterPhase(): void {
+    if (entered && entered !== dest) { scenes.get(entered)?.leave(); entered = null; }
+    if (mode !== 'planet' || !dest) return;
+    const sc = scenes.get(dest);
+    if (!sc) return;
+    entered = dest;
+    sc.enter(phase);
+  }
+  function openUrl(url: string, download?: boolean): void {
+    if (url.startsWith('mailto:') || url.startsWith('tel:')) { location.href = url; return; }
+    const a = document.createElement('a');
+    a.href = url; a.rel = 'noopener noreferrer';
+    if (download) a.download = ''; else a.target = '_blank';
+    a.click();
+  }
 
   // ---- the name, very faint above the Sun (overview only) ------------------------
   const title = new THREE.Group();
@@ -191,8 +241,11 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
   const homeDist = (): number => (W >= H ? 128 : 215);
 
   /** The camera offset from a destination's centre (its frame), and where it looks. */
+  /** The "up" of the last shot() (world up, or a close-up's ground up). */
+  const shotUp = new THREE.Vector3(0, 1, 0);
   function shot(k: Dest, outPos: THREE.Vector3, outLook: THREE.Vector3): void {
     outLook.set(0, 0, 0);
+    shotUp.set(0, 1, 0);
     if (!k) { outPos.setFromSphericalCoords(home.dist, home.phi, home.theta); return; }
     let theta: number;
     if (k === 'sun') theta = home.theta;
@@ -200,6 +253,9 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
       centerOf(k, tmp3);
       theta = Math.atan2(-tmp3.x, -tmp3.z) + (k === 'earth' ? 70 : k === 'belt' ? 20 : 55) * D2R;
     }
+    const sc = scenes.get(k);
+    const an = sc?.anchor(Math.min(phase, phaseCount(k) - 1));
+    if (an) { anchorShot(k, an, outPos, outLook); return; }
     const ps = PHASES[k][Math.min(phase, phaseCount(k) - 1)]!.shot;
     const el = ps.el * D2R + look.pitch;
     outPos.setFromSphericalCoords(focusDist(k) * ps.zoom * look.zoom, Math.PI / 2 - el, theta + ps.yaw + look.yaw);
@@ -216,6 +272,23 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
       }
       outPos.normalize().multiplyScalar(len);
     }
+  }
+  const aP = new THREE.Vector3(), aUp = new THREE.Vector3(), aFront = new THREE.Vector3(), aQ = new THREE.Quaternion(), aC = new THREE.Vector3();
+  /** Close-up: look at the anchor from its +Z side, raised `el` above its ground, far enough to fit w × h. */
+  function anchorShot(k: BodyKey, an: import('../scenes/kit.ts').Anchor, outPos: THREE.Vector3, outLook: THREE.Vector3): void {
+    an.obj.updateWorldMatrix(true, false);
+    an.obj.getWorldPosition(aP);
+    an.obj.getWorldQuaternion(aQ);
+    aUp.set(0, 1, 0).applyQuaternion(aQ);
+    aFront.set(0, 0, 1).applyQuaternion(aQ).applyAxisAngle(aUp, (an.yaw ?? 0) + look.yaw);
+    const el = (an.el ?? 20) * D2R + look.pitch;
+    const t = Math.tan((camera.fov * D2R) / 2);
+    const dist = Math.max(an.h / 2 / t, an.w / 2 / (t * (W / H))) * 1.3 * look.zoom;
+    // keep the horizon level with the ground, softened so it never feels like a roll
+    shotUp.set(0, 1, 0).lerp(aUp, 0.85).normalize();
+    centerOf(k, aC);
+    outLook.subVectors(aP, aC);
+    outPos.copy(aFront).multiplyScalar(Math.cos(el)).addScaledVector(aUp, Math.sin(el)).multiplyScalar(dist).add(outLook);
   }
   const UP_AXIS = new THREE.Vector3();
   const axisQ = new THREE.Quaternion();
@@ -283,6 +356,7 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     setBodyGlow();
     autoT = 0;
     syncUI();
+    enterPhase();
   }
 
   // ---- phases, story, progress -----------------------------------------------------
@@ -303,10 +377,11 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     if (i === phase) return;
     phase = i;
     look.yaw = 0; look.pitch = 0; look.zoom = 1;
-    beginBlend(reducedMotion ? 0.4 : 1.3);
+    beginBlend(reducedMotion ? 0.4 : 1.6);
     autoT = 0;
     audio.click();
     syncUI();
+    enterPhase();
   }
 
   function next(): void {
@@ -389,6 +464,8 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
     if (k === dest && mode !== 'flight') { if (k) setPhase(toPhase); return; }
     if (mode === 'flight') { flight?.finish(); arrive(); }
     phase = k ? THREE.MathUtils.clamp(toPhase, 0, phaseCount(k) - 1) : 0;
+    if (entered) { scenes.get(entered)?.leave(); entered = null; }
+    if (k) void ensureScene(k);
     audio.click();
     input.clearHover();
     if (!prefs.hinted()) prefs.setHinted();
@@ -462,12 +539,14 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
       const toT = bA.copy(wantLook).normalize();
       chaseLook.normalize().multiplyScalar(0.5).addScaledVector(toT, 0.5).normalize().multiplyScalar(10);
       blendPose(chase, chaseLook, want, wantLook, w, cam.wantPos, cam.wantLook);
+      cam.wantUp.set(0, 1, 0).lerp(shotUp, w).normalize();
       cam.fov = 40 + 6 * Math.sin(Math.PI * flight.s) * (1 - w);
       return;
     }
     cam.fov = 40;
     if (mode === 'system' || mode === 'planet') {
       shot(dest, cam.wantPos, cam.wantLook);
+      cam.wantUp.copy(shotUp);
     }
   }
   const bq0 = new THREE.Quaternion(), bq1 = new THREE.Quaternion(), bA = new THREE.Vector3(), bB = new THREE.Vector3();
@@ -573,7 +652,19 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
   // ---- input ---------------------------------------------------------------------
   const input = new Input(renderer.domElement, {
     hitTest: (ndc) => {
-      // at a planet, taps step through its phases (scene objects join in Phase 4)
+      // at a planet: tappable scene objects first; any other tap steps the phases
+      if (mode === 'planet') {
+        if (!pickables.size) return null;
+        ray.setFromCamera(ndc, camera);
+        const objs = [...pickables.keys()].filter((o) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false; return true; });
+        const h = ray.intersectObjects(objs, true)[0];
+        if (!h) return null;
+        for (let o: THREE.Object3D | null = h.object; o; o = o.parent) {
+          const pk = pickables.get(o);
+          if (pk) return { onTap: () => { audio.click(); pk.onTap(); }, hover: (on: boolean) => { pk.onHover?.(on); if (on) audio.hover(true); }, drag: 'camera', key: o };
+        }
+        return null;
+      }
       if (mode !== 'system') return null;
       const hit = pickBody(ndc);
       if (!hit) return null;
@@ -668,6 +759,16 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
       cam.update(dt, frameOrigin(origin));
     }
     ship.update(dt, time);
+
+    // planet scenes: always ticking (ambient hints from afar); spin holds while visiting
+    for (const [k, sc] of scenes) {
+      const b = sys.bodies.get(k);
+      const here = (mode === 'planet' || mode === 'flight') && dest === k;
+      if (b) b.spinRate = here && sc.holdSpin ? Math.max(0, b.spinRate - dt * 0.8) : Math.min(1, b.spinRate + dt * 0.3);
+      centerOf(k, tmp);
+      const near = THREE.MathUtils.clamp(1 - (camera.position.distanceTo(tmp) - bodyDef(k).r * 3) / (bodyDef(k).r * 25 + 20), 0, 1);
+      sc.update(dt, time, near);
+    }
 
     // auto-play: one step every few seconds once settled
     if (auto && mode === 'planet') { autoT += dt; if (autoT > AUTO_STEP) { autoT = 0; next(); } }
@@ -801,6 +902,8 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
       go: (k: string | null) => go(k as Dest),
       skip,
       next, prev, startStory, stopStory, setAuto,
+      scenes: () => [...scenes.keys()],
+      cam: () => ({ dist: camera.position.distanceTo(tmp.copy(cam.origin).add(cam.look.value)), want: cam.wantPos.distanceTo(cam.wantLook), pos: cam.pos.value.toArray(), look: cam.look.value.toArray(), wantPos: cam.wantPos.toArray(), wantLook: cam.wantLook.toArray() }),
       state: () => ({ mode, dest, phase, story, storyIdx, auto, hash: location.hash, flight: flight ? { t: flight.t, T: flight.T, s: flight.s, length: flight.length } : null }),
       setSpeed: (s: Speed) => { speed = s; corner.setSpeed(s); },
       pause: (p: boolean) => { paused = p; },
@@ -826,6 +929,7 @@ export async function startWorld(container: HTMLElement, opts: WorldOptions): Pr
       removeEventListener('keydown', onKey);
       removeEventListener('hashchange', onHash);
       dots.dispose(); tapHint.dispose();
+      for (const sc of scenes.values()) sc.dispose();
       hintRing.geometry.dispose(); hintRing.material.dispose();
       document.removeEventListener('visibilitychange', onVis);
       input.dispose();

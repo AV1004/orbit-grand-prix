@@ -20,6 +20,9 @@ export class CameraDirector {
   /** What the springs chase, in frame-local space. */
   readonly wantPos = new THREE.Vector3(0, 40, 120);
   readonly wantLook = new THREE.Vector3();
+  /** Camera "up": world up, or the ground's up in a close-up on a planet's surface. Eased. */
+  readonly up = new THREE.Vector3(0, 1, 0);
+  readonly wantUp = new THREE.Vector3(0, 1, 0);
   smooth = 0.4;
   lookSmooth = 0.3;
   fov = 40;
@@ -44,6 +47,7 @@ export class CameraDirector {
 
   /** Jump straight to the wanted pose (cuts, first frame). */
   snap(): void {
+    this.up.copy(this.wantUp);
     this.pos.snap(this.wantPos);
     this.look.snap(this.wantLook);
     this.place();
@@ -55,6 +59,7 @@ export class CameraDirector {
     this.origin.copy(o);
     this.pos.step(this.wantPos, this.smooth, dt);
     this.look.step(this.wantLook, this.lookSmooth, dt);
+    this.up.lerp(this.wantUp, 1 - Math.exp(-2.5 * dt)).normalize();
     const f = damp(this.camera.fov, this.fov, this.fovVel, 0.6, dt);
     if (Math.abs(f - this.camera.fov) > 1e-4) { this.camera.fov = f; this.camera.updateProjectionMatrix(); }
     this.place();
@@ -62,6 +67,7 @@ export class CameraDirector {
 
   private place(): void {
     this.camera.position.copy(this.origin).add(this.pos.value);
+    this.camera.up.copy(this.up);
     this.camera.lookAt(this.tmp.copy(this.origin).add(this.look.value));
     this.camera.updateMatrixWorld();
   }
