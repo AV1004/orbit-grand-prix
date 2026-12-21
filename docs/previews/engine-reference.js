@@ -148,7 +148,7 @@ function walker(W,p,speed=1.1,opt={}){
   if(!st.route.length&&st.loop&&st.wait<=0)st.go(st.loop);
   if(st.wait>0){st.wait-=dt;st.moving=false}
   else if(st.route.length){const tg=st.route[0];if(!st.seg)st.seg={h0:st.h,tot:Math.max(1e-4,st.cur.angleTo(tg.v))};
-   const step=st.speed*dt/W.r,left=st.cur.angleTo(tg.v);
+   const step=st.speed*(st.slowK==null?1:st.slowK)*dt/W.r,left=st.cur.angleTo(tg.v);
    if(left<=step){st.cur.copy(tg.v);st.h=tg.h||0;st.wait=tg.w||0;st.face=tg.f||null;st.route.shift();st.seg=null;if(!st.route.length&&st.done){const d=st.done;st.done=null;d()}}
    else{const ax=new V3().crossVectors(st.cur,tg.v).normalize(),next=st.cur.clone().applyAxisAngle(ax,step);st.h=lerp(st.seg.h0,tg.h||0,clamp(1-(left-step)/st.seg.tot,0,1));pose(st,next,true);st.cur.copy(next);st.moving=true;return animPerson(p,dt,true,st.bounce)}}
   else st.moving=false;
@@ -166,7 +166,7 @@ function walkerP(W,p,speed=1.1,opt={}){const st={W,p,route:[],cur:new V3(),n:new
  st.go=(pts,done)=>{st.route=pts.slice();st.wait=0;st.done=done||null;st.face=null};
  st.update=dt=>{if(!st.route.length&&st.loop&&st.wait<=0)st.go(st.loop);
   if(st.wait>0){st.wait-=dt;st.moving=false}
-  else if(st.route.length){const tg=st.route[0],d=tg.p.clone().sub(st.cur),len=d.length(),step=st.speed*dt;
+  else if(st.route.length){const tg=st.route[0],d=tg.p.clone().sub(st.cur),len=d.length(),step=st.speed*(st.slowK==null?1:st.slowK)*dt;
    if(len<=step){st.cur.copy(tg.p);st.n.copy(tg.n).normalize();st.wait=tg.w;st.face=tg.f;st.route.shift();if(!st.route.length&&st.done){const f=st.done;st.done=null;f()}}
    else{d.normalize();st.cur.addScaledVector(d,step);st.n.lerp(tg.n,clamp(step/len,0,1)).normalize();p.position.copy(st.cur);if(tg.ride){st.moving=true;return animPerson(p,dt,false)}st.dir.copy(d);orient(d,true);st.moving=true;return animPerson(p,dt,true)}}
   else st.moving=false;p.position.copy(st.cur);if(st.face)orient(st.face.clone().sub(st.cur),true);animPerson(p,dt,false)};
@@ -186,6 +186,21 @@ function building(o){const g=G(),w=o.w||1,d=o.d||.9,fl=o.floors||2,F=.6,col=o.co
  return g}
 function tower2(col,h,o={}){const g=G(),w=o.w||.9,d=o.d||.9;B(w,h,d,col,0,0,0,g);for(let f=0;f<Math.floor(h/.42)-1;f++)B(w+.02,.13,d+.02,rnd()<.5?WINM:0x2f3d48,0,.28+f*.42,0,g);B(w+.06,.07,d+.06,0xdfe3e8,0,h,0,g);if(o.ant)Cy(.02,.02,.5,0x9aa0aa,0,h+.07,0,g,4);return g}
 function floatRock(r,h,col=0x8a7f74,top=0x7fb069){const g=G();Cy(r,r*.92,.35,top,0,-.35,0,g,14);const c=Co(r*.92,h,col,0,-.35-h,0,g,9);c.rotation.x=Math.PI;c.position.y=-.35-h/2;return g}
+// ---------- crowd avoidance: nobody walks through anybody ----------
+function avoidPass(dt){const L=WALKERS,up=new V3(),fa=new V3();
+ L.forEach(w=>{w.push=w.push||new V3();w.push.set(0,0,0);w.slowT=1;w.avoid=w.avoid||new V3();w.slowK=w.slowK==null?1:w.slowK});
+ for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a.W!==b.W)continue;
+  const R=.4*((a.p.scale.x+b.p.scale.x)/2)/.5,d=a.p.position.clone().sub(b.p.position);up.set(0,1,0).applyQuaternion(a.p.quaternion);d.projectOnPlane(up);const dist=d.length();if(dist>R*1.8||dist<1e-5)continue;
+  const n=d.clone().divideScalar(dist);
+  // head-on? step to the right instead of stopping dead
+  fa.set(0,0,1).applyQuaternion(a.p.quaternion).projectOnPlane(up).normalize();if(Math.abs(n.dot(fa))>.6){const right=new V3().crossVectors(up,fa).normalize();n.addScaledVector(right,.8).normalize()}
+  const k=Math.max(0,(R-dist)/R)+(dist<R*1.8?.15*(1-dist/(R*1.8)):0);
+  const wa=a.loop?1:(a.moving?.15:.5),wb=b.loop?1:(b.moving?.15:.5),s=wa+wb;
+  a.push.addScaledVector(n,R*k*wa/s*2);b.push.addScaledVector(n,-R*k*wb/s*2);
+  // whoever walks toward the other slows down
+  const fb=new V3(0,0,1).applyQuaternion(b.p.quaternion);if(b.moving&&fb.dot(n)>.3&&dist<R*1.6)b.slowT=Math.min(b.slowT,b.loop?.35:.8);
+  const fa2=new V3(0,0,1).applyQuaternion(a.p.quaternion);if(a.moving&&fa2.dot(n)<-.3&&dist<R*1.6)a.slowT=Math.min(a.slowT,a.loop?.35:.8)}
+ L.forEach(w=>{const k=1-Math.exp(-dt*7);w.avoid.lerp(w.push,k);w.p.position.add(w.avoid);w.slowK=lerp(w.slowK,w.slowT,1-Math.exp(-dt*5))})}
 function npc(W,route,o={}){const p=person(Object.assign({s:o.s||.5},o.look||{}));const w=walker(W,p,o.speed||.7+rnd()*.4,{loop:route});w.place(route[0]);return w}
 
 // ---------- props ----------
@@ -273,7 +288,7 @@ function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/in
 addEventListener('resize',size);size();
 const clk=new THREE.Clock();let T=0;const tmpC=new V3();
 function frame(){const dt=Math.min(clk.getDelta(),.05);T+=dt;applyTod();
- UPD.forEach(f=>f(dt,T));WALKERS.forEach(w=>w.update(dt));
+ UPD.forEach(f=>f(dt,T));WALKERS.forEach(w=>w.update(dt));avoidPass(dt);
  if(CUR){if(CUR.space)spaceGoal(CUR);else chaseGoal(CUR);tr=Math.min(1,tr+dt/(RM?.01:(CUR.space?2.4:3.2)));
   if(CUR.space&&tr>=1){if(!ctl.enabled){ctl.target.copy(tgtGoal);cam.up.set(0,1,0);ctl.enabled=true}ctl.update()}
   else{const k=1-Math.exp(-dt*(tr<1?1.5+tr*4:4.5));cam.position.lerp(camGoal,k);tgtNow.lerp(tgtGoal,k);cam.up.lerp(upGoal,k).normalize();cam.lookAt(tgtNow)}}
