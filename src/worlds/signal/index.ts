@@ -88,7 +88,7 @@ export default function build(k: Kit): WorldDef {
   const phases: Phase[] = [
     { space: true, at: [16, -10], dist: 3.2, sr: 'Signal Asteroid, at the edge of the system: a cratered rock with a comet tail and a big dish.', on: () => { firing = false; wave(false); hero.place(ll(3, -24), unit(12, -14)); } },
     { who: hero, cam: { up: 0.6, lookUp: 1.25, back: 1.9 }, sr: 'The dish swings up and fires a signal into space.', on: () => { firing = true; wave(false); hero.place(ll(1, -26)); hero.go([ll(3, -17)], () => { hero.face = unit(13, -16); }); } },
-    { who: hero, cam: { yaw: 0, back: 1.7, up: 0.85, side: 0.35 }, sr: `Say hello: ${panels.map(([a, b]) => `${a}, ${b}`).join('; ')}.`, on: () => { firing = true; wave(false); hero.place(ll(3, -14)); hero.go([ll(-3, 0), ll(-4.5, 6)], () => { hero.face = unit(9.5, 7); }); } },
+    { who: hero, cam: { yaw: 0, back: 1.7, up: 0.85, side: 0.35, tall: 1.8 }, sr: `Say hello: ${panels.map(([a, b]) => `${a}, ${b}`).join('; ')}.`, on: () => { firing = true; wave(false); hero.place(ll(3, -14)); hero.go([ll(-3, 0), ll(-4.5, 6)], () => { hero.face = unit(9.5, 7); }); } },
     { who: hero, cam: { yaw: 180, back: 1.7, up: 0.7, side: -0.12 }, sr: `${profile.name.split(' ')[0]} turns around and waves goodbye. Thanks for visiting.`, on: () => { firing = true; hero.place(ll(-1, 7), unit(-16, 7)); wave(true); } },
   ];
   return { main: W, phases };

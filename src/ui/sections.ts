@@ -133,56 +133,7 @@ export function projectsHTML(): string {
     ${moreProjectsHTML()}`;
 }
 
-// ---- Skills: constellations ---------------------------------------------------------
-
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Lay the items out as stars with a minimum spacing, then join them nearest-neighbour. */
-export function constellationSVG(items: string[], seed: number): string {
-  const r = rng(seed);
-  const W = 320, H = 200;
-  const pts: [number, number][] = [];
-  for (const _ of items) {
-    let best: [number, number] = [W / 2, H / 2], bestD = -1;
-    for (let k = 0; k < 30; k++) {
-      const c: [number, number] = [30 + r() * (W - 110), 18 + r() * (H - 40)];
-      const d = Math.min(...pts.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1])), 999);
-      if (d > bestD) { bestD = d; best = c; }
-    }
-    pts.push(best);
-  }
-  const order = [0];
-  const left = new Set(pts.map((_, i) => i).slice(1));
-  while (left.size) {
-    const last = pts[order[order.length - 1]!]!;
-    let pick = -1, pd = Infinity;
-    for (const i of left) {
-      const d = Math.hypot(pts[i]![0] - last[0], pts[i]![1] - last[1]);
-      if (d < pd) { pd = d; pick = i; }
-    }
-    order.push(pick);
-    left.delete(pick);
-  }
-  const line = order.map((i, k) => `${k ? 'L' : 'M'}${pts[i]![0].toFixed(1)} ${pts[i]![1].toFixed(1)}`).join(' ');
-  return `
-    <svg class="constellation" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">
-      <path d="${line}" class="c-line"/>
-      ${items.map((t, i) => `
-        <g class="c-star" style="--d:${(i * 0.08).toFixed(2)}s">
-          <circle cx="${pts[i]![0].toFixed(1)}" cy="${pts[i]![1].toFixed(1)}" r="${(2.2 + r() * 1.6).toFixed(2)}"/>
-          <text x="${(pts[i]![0] + 6).toFixed(1)}" y="${(pts[i]![1] + 3.5).toFixed(1)}">${esc(t)}</text>
-        </g>`).join('')}
-    </svg>`;
-}
+// ---- Skills ----------------------------------------------------------------------
 
 export function skillsHTML(): string {
   return `
@@ -190,7 +141,6 @@ export function skillsHTML(): string {
       ${skills.map((g, i) => `
         <section class="skill-group" aria-labelledby="skill-${i}">
           <h3 id="skill-${i}">${esc(g.group)}</h3>
-          ${constellationSVG(g.items, 31 + i * 17)}
           ${chips(g.items)}
         </section>`).join('')}
     </div>`;
@@ -311,6 +261,6 @@ export function recruiterHTML(): string {
         </section>`).join('')}
     </main>
     <footer class="r-footer r-wrap">
-      <p>© ${esc(profile.name)}. Built with Three.js and TypeScript. All art on this site is original.</p>
+      <p>© ${esc(profile.name)}. Built with Three.js and TypeScript. Character based on “Cute Anime Boy” from CGTrader, edited. Everything else was made for this site.</p>
     </footer>`;
 }

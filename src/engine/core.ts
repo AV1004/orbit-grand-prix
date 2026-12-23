@@ -102,6 +102,7 @@ export class Engine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false; // once per frame, just before the beauty pass
     this.sunL.castShadow = true;
     this.sunL.shadow.mapSize.set(2048, 2048);
     Object.assign(this.sunL.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 0.5, far: 60 });
@@ -149,7 +150,7 @@ export class Engine {
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.fov = w < h ? 64 : 52;
+    this.camera.fov = w < h ? 66 : 52;
     this.camera.updateProjectionMatrix();
     const W = Math.floor(w * this.dpr), H = Math.floor(h * this.dpr);
     const k = this.opts.halfNormals ? 0.5 : 1, WN = Math.max(1, Math.floor(W * k)), HN = Math.max(1, Math.floor(H * k));
@@ -237,6 +238,7 @@ export class Engine {
       scene.background = bg; scene.fog = fog;
     }
     R.setRenderTarget(this.rt);
+    R.shadowMap.needsUpdate = true;
     R.render(scene, cam);
     this.calls = R.info.render.calls;
     this.tris = R.info.render.triangles;

@@ -94,7 +94,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   const type = (v: boolean) => { rigOf(hero.p).type = v; };
   const phases: Phase[] = [
     { space: true, at: [15, -58], dist: 2.8, sr: 'Arcade Asteroid: a giant arcade cabinet with a drive-in cinema for a screen.', on: () => { type(false); hero.place(P(0, 0, 5.3), new V3(0, 0, 2)); } },
-    { who: hero, cam: { up: 0.75, lookUp: 1.5, ahead: 2.5, back: 1.9, side: 0.1 }, sr: `The drive-in. Favourite films, with original posters: ${films.map((f) => f.title).join(', ')}.`, on: () => { type(false); hero.place(P(0, 0, 5.4)); hero.go([P(0, 0, 4.4)], () => { hero.face = new V3(0, 0, 2); }); } },
+    { who: hero, cam: { up: 0.75, lookUp: 1.5, ahead: 2.5, back: 1.9, side: 0.1, tall: 2.5 }, sr: `The drive-in. Favourite films, with original posters: ${films.map((f) => f.title).join(', ')}.`, on: () => { type(false); hero.place(P(0, 0, 5.4)); hero.go([P(0, 0, 4.4)], () => { hero.face = new V3(0, 0, 2); }); } },
     { who: hero, sr: 'Past the popcorn cart and up the glass lift.', on: () => { type(false); hero.place(P(0, 0, 4.4)); hero.go([P(1.9, 0, 3.4), P(3, 0, 3.1), P(3.45, 0, 2.6), P(3.45, 5.25, 2.6, { ride: true }), P(2.7, 5.25, 1.7), P(2.2, 5.25, 1.6)]); } },
     { who: hero, cam: { yaw: -10, up: 1, lookUp: 0.95, back: 1.9 }, sr: `The arcade. Favourite games, as original pixel art: ${games.map((g) => g.title).join(', ')}.`, on: () => { type(false); hero.place(P(2.2, 5.25, 1.6)); hero.go([P(spots[1]! + 0.1, 5.25, 1.5), P(spots[1]!, 5.25, 1.2)], () => { hero.face = new V3(spots[1]!, 5.25, 0); type(true); }); } },
   ];

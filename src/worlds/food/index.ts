@@ -104,7 +104,7 @@ export default function build(k: Kit): WorldDef {
     spoon.position.set(Math.cos(t * 0.15) * 11, 2.5 + Math.sin(t * 0.3), Math.sin(t * 0.15) * 11); spoon.rotation.set(t * 0.3, t * 0.2, 0);
   });
   const visit = (a0: number, mid: number, a1: number) => () => { hero.place(RP(3.55, a0)); const m = ring(3.55, a0, mid); m[m.length - 1] = { ...m[m.length - 1]!, w: 1.8, f: F(5.6, mid) }; hero.go([...m, ...ring(3.55, mid, a1)], () => { hero.face = F(5.6, a1); }); };
-  const d = favourites.foodDistricts, cam = { up: 1, lookUp: 0.75, back: 1.7 };
+  const d = favourites.foodDistricts, cam = { up: 1, lookUp: 0.75, back: 1.7, side: 0.62 };
   const phases: Phase[] = [
     { space: true, at: [44, 20], dist: 2.6, sr: `Thali Planet: a world shaped like a giant steel thali. ${favourites.food.join('. ')}.`, on: () => hero.place(RP(3.55, -30), F(5.6, 0)) },
     { who: hero, cam, sr: `${d[0]} and ${d[1]}.`, on: visit(-30, 0, 45) },

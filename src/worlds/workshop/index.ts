@@ -168,10 +168,10 @@ export default function build(k: Kit): WorldDef {
   const visit = (from: Isle, to: Isle, route: PP[], d = 1.25) => () => { hero.place(toward(from, to, 1.4)); hero.go([...route, toward(to, from, d)], () => { hero.face = v(to); }); };
   const phases: Phase[] = [
     { space: true, at: [30, 20], dist: 3, sr: `Workshop Archipelago: floating islands joined by rope bridges. Every island is a project: ${[helio, ecom, schema, cherry].map((p) => p.title).join(', ')}, and a market of ${small.length} smaller ones.`, on: () => hero.place(onI(I.hub), v(I.helio)) },
-    { who: hero, sr: spoken(helio), on: visit(I.hub, I.helio, R.helio) },
-    { who: hero, sr: spoken(ecom), on: visit(I.helio, I.ecom, R.ecom) },
-    { who: hero, sr: spoken(schema), on: visit(I.ecom, I.schema, R.schema) },
-    { who: hero, sr: spoken(cherry), on: visit(I.schema, I.cherry, R.cherry) },
+    { who: hero, cam: { tall: 1.7 }, sr: spoken(helio), on: visit(I.hub, I.helio, R.helio) },
+    { who: hero, cam: { tall: 1.7 }, sr: spoken(ecom), on: visit(I.helio, I.ecom, R.ecom) },
+    { who: hero, cam: { tall: 1.7 }, sr: spoken(schema), on: visit(I.ecom, I.schema, R.schema) },
+    { who: hero, cam: { tall: 1.7 }, sr: spoken(cherry), on: visit(I.schema, I.cherry, R.cherry) },
     { who: hero, cam: { up: 0.95, back: 1.9 }, sr: `The market: ${small.map((p) => `${p.title}, ${p.tagline.toLowerCase()}`).join('; ')}.`, on: visit(I.cherry, I.market, R.market, 0.9) },
   ];
   return { main: W, phases };

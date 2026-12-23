@@ -1,5 +1,5 @@
 {
-  "name": "valay-orbit",
+  "name": "heliosphere",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -12,13 +12,11 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "resume": "node scripts/resume/build.ts",
-    "audio": "node scripts/audio.ts",
-    "textures": "node scripts/textures.ts"
+    "audio": "node scripts/audio.ts"
   },
   "dependencies": {
     "@fontsource/space-grotesk": "^5.3.1",
     "howler": "^2.2.4",
-    "postprocessing": "^6.39.6",
     "three": "^0.187.0",
     "troika-three-text": "^0.54.0"
   },

@@ -1,4 +1,4 @@
-/* Heliosphere: one stylesheet for the 3D chrome (loader, corner icons, fade cut,
+/* Heliosphere: one stylesheet for the 3D chrome (loader, corner icons,
    offscreen keyboard mirror, ?debug overlay) and the 2D recruiter page. White is the default theme;
    Cyan the alternative. */
 @font-face { font-family: 'Space Grotesk'; font-weight: 400; font-display: swap; src: url('/fonts/space-grotesk-latin-400-normal.woff') format('woff'); }
@@ -61,16 +61,14 @@ body { line-height: 1.55; }
 .ic:active { transform: scale(.94); }
 .ic.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .ic-back { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); }
-.fadecut { position: absolute; inset: 0; z-index: 6; background: #000; opacity: 0; pointer-events: none; transition: opacity .25s; }
-.fadecut.on { opacity: 1; }
 
-/* Keyboard / screen-reader mirror: fully offscreen. The focused planet glows in 3D instead. */
+/* Keyboard / screen-reader mirror: fully offscreen. The focused world glows in 3D instead. */
 .mirror ul { margin: 0; padding: 0; list-style: none; }
 .mirror nav button { position: fixed; left: -9999px; top: 0; }
 .mirror-content { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ic, .fadecut { transition: none; }
+  .ic { transition: none; }
 }
 
 /* ---- loader: wordmark, a progress ring with the percent, icon buttons ---------------- */
@@ -152,7 +150,6 @@ body { line-height: 1.55; }
 .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .skill-group { position: relative; border-radius: var(--radius); padding: 14px 16px; background: rgba(255,255,255,.03); border: 1px solid var(--edge); }
 .skill-group h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--accent); }
-.constellation { display: none; }
 
 .posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .poster { margin: 0; }

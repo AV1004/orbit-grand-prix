@@ -37,7 +37,7 @@ function headTags(base: string): string {
     `<meta property="og:image" content="${esc(abs('og-image.jpg'))}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
-    `<meta property="og:image:alt" content="A small hand-drawn star system: outlined, cel-shaded little worlds circling a glowing reactor core." />`,
+    `<meta property="og:image:alt" content="A hand-drawn night lane in Ahmedabad: little-me in a red hoodie stands at a tea stall." />`,
     site.url ? `<meta property="og:url" content="${esc(site.url)}" />` : '',
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(title)}" />`,

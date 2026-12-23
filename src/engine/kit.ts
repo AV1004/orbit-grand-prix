@@ -175,7 +175,7 @@ export class Kit {
     L.forEach((s, i) => {
       const sz = (i ? smallPx : bigPx) * k;
       if (s) {
-        const t = text(s, sz * 0.92, { color: i ? (o.sub ?? INKS.sub) : (o.fg ?? INKS.teal), fitW });
+        const t = text(s, sz * (i && /[\u0A80-\u0AFF]/.test(s) ? 1.45 : 0.92), { color: i ? (o.sub ?? INKS.sub) : (o.fg ?? INKS.teal), fitW });
         t.position.y = (ph / 2 - y) * k;
         g.add(t);
         this.nopass(t);

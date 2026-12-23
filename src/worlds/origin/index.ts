@@ -268,7 +268,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     { who: hero, cam: { yaw: 25 }, sr: 'The Sabarmati riverfront: railings, lamps, the bridge and kites over the water.', on: () => { reset(); hero.place(ll(22, side(22))); hero.go([ll(26, 39), ll(26, RIV - 8)], () => { hero.face = unit(26, RIV); }); } },
     { space: true, W: MOON, at: [24, -4], dist: 3.2, sr: `The Academy moon. ${edu.degree}, ${edu.institution}.`, on: () => { reset(); moonSpin = false; grad.place(ll(8.6, 0), unit(0, 0)); } },
     {
-      who: grad, cam: { yaw: -20, back: 2, up: 0.9 }, sr: 'He bounces out of the Moon Campus in his graduation cap, past the résumé locker, and plants his flag.',
+      who: grad, cam: { yaw: 150, back: 1.9, up: 0.75 }, sr: 'He bounces out of the Moon Campus in his graduation cap, past the résumé locker, and plants his flag.',
       on: () => { reset(); moonSpin = false; rigOf(grad.p).wave = false; grad.place(ll(8.6, 0), unit(7, -9)); grad.go([ll(7, -9, 1.2, 0, unit(10, -14)), ll(3, 8)], () => { grad.face = unit(5, 20); rigOf(grad.p).wave = true; }); },
     },
   ];

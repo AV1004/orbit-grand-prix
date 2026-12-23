@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { D2R, V3, unit, type World } from './kit.ts';
 import type { Walker } from './walkers.ts';
 
-export interface CamOpts { yaw?: number; back?: number; up?: number; ahead?: number; lookUp?: number; side?: number }
+export interface CamOpts { yaw?: number; back?: number; up?: number; ahead?: number; lookUp?: number; side?: number; /** how much further back on a tall phone screen (default 1.4) */ tall?: number }
 export interface Phase {
   /** a space shot of a whole world */
   space?: boolean;
@@ -63,7 +63,8 @@ export class CamRig {
     f.applyAxisAngle(n, (c.yaw == null ? 0 : c.yaw) * D2R + this.yawOff);
     const rt = new V3().crossVectors(f, n);
     const s = st.p.scale.x / 0.5;
-    const back = (c.back || 1.75) * s * this.zoom, up = (c.up || 0.72) * s + this.pitchOff * s, ahead = (c.ahead || 1.8) * s, look = (c.lookUp || 0.85) * s, side = (c.side == null ? 0.22 : c.side) * s;
+    const tall = this.cam.aspect < 0.8;
+    const back = (c.back || 1.75) * (tall ? c.tall ?? 1.4 : 1) * s * this.zoom, up = (c.up || 0.72) * s + this.pitchOff * s, ahead = (c.ahead || 1.8) * s, look = (c.lookUp || 0.85) * s, side = (c.side == null ? 0.22 : c.side) * (tall ? 0.5 : 1) * s;
     this.goal.copy(p).addScaledVector(n, up).addScaledVector(f, -back).addScaledVector(rt, side);
     this.target.copy(p).addScaledVector(n, look).addScaledVector(f, ahead);
     this.up.copy(n);

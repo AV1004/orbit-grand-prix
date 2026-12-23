@@ -172,6 +172,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     r.snap();
     mirror.setLinks(r.k.picks.map((o) => o.userData.tap as { label: string; href?: string; act?: () => void }));
     autoT = 0;
+    audio.setWorld(e.id);
     sync();
     const next = WORLDS[i + 1];
     if (story && next) void next.load();
@@ -183,6 +184,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     run = null;
     if (idx >= 0) sys.frameWorld(idx, OPEN_DIR, OPEN_DIST);
     drop(entry);
+    audio.setWorld(null);
     mirror.setLinks([]);
   }
 

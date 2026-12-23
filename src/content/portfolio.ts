@@ -543,22 +543,9 @@ export const sports = {
   ],
 };
 
-/** Venus signposts. Each value restates something above (location, role, résumé summary). [chat] */
+/** Shop boards on Origin. Each value restates something above (location, role, résumé summary). [chat] */
 export const signposts = [
   { label: 'Based in', value: 'Ahmedabad, India' },
   { label: 'Role', value: 'Full Stack Developer' },
   { label: 'Experience', value: '3 years' },
 ];
-
-/** Venus: little models for the things Valay loves (from favourites.loves, plus chai). [chat] */
-export const loveModels: { love: string; model: 'car' | 'planet' | 'mountain' | 'island' | 'tree' | 'chai' }[] = [
-  { love: 'F1', model: 'car' },
-  { love: 'Space and astronomy', model: 'planet' },
-  { love: 'Mountains', model: 'mountain' },
-  { love: 'Islands with mountains and beaches', model: 'island' },
-  { love: 'Nature', model: 'tree' },
-  { love: 'Chai', model: 'chai' },
-];
-
-/** Jupiter's Great Red Spot: the core stack (from the résumé summary). [chat] */
-export const coreStack = ['React', 'TypeScript', 'Node.js', 'NestJS', 'AWS'];

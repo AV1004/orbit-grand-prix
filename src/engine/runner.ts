@@ -32,13 +32,15 @@ export class WorldRun {
 
   /** Characters over the horizon or far off are skipped (skinning is the dearest thing on a phone). */
   private cullPeople(): void {
-    const cam = this.engine.camera.position;
+    const cam = this.engine.camera.position, who = this.cur?.who;
+    // nobody may walk between the lens and the person being followed
+    const lens = who ? who.p.getWorldPosition(tv).distanceTo(cam) * 0.85 : 0;
     for (const w of this.k.walkers) {
       w.p.getWorldPosition(tv);
       const d = tv.distanceTo(cam);
       let on = d < 17;
       if (on && d > 6 && w.W.kind === 'sphere') { w.W.g.getWorldPosition(tv2); on = tv.sub(tv2).dot(tv3.copy(cam).sub(tv2)) > w.W.r * w.W.r * 0.85; }
-      w.p.visible = on || w === this.cur?.who;
+      w.p.visible = (on && d > lens) || w === who;
     }
   }
 

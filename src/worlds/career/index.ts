@@ -132,11 +132,11 @@ export default function build(k: Kit): WorldDef {
   const stop = (p: PP[], w: number, f: V3) => { p[p.length - 1] = { ...p[p.length - 1]!, w, f }; return p; };
   const phases: Phase[] = [
     { space: true, at: [25, 0], dist: 3.1, sr: `Career Spire: three terraces, one for each chapter of work: ${free.company}, ${meru.company} and ${espark.company}.`, on: () => { type(false); hero.place(RP(4.05, 90, 0), F(2.6, 90, 0)); } },
-    { who: hero, cam: { yaw: -30 }, sr: spoken(free), on: () => { type(false); hero.place(RP(4.05, 30, 0)); hero.go([...stop(start.slice(1), 1.2, F(3.3, 62, 0)), ...stop(arc(4.05, 62, 90, 0), 1.2, F(2.6, 90, 0)), ...stop(arc(4.05, 90, 118, 0), 1.2, F(3.3, 118, 0)), ...arc(4.05, 118, 138, 0)]); } },
+    { who: hero, cam: { yaw: -30, tall: 1.8 }, sr: spoken(free), on: () => { type(false); hero.place(RP(4.05, 30, 0)); hero.go([...stop(start.slice(1), 1.2, F(3.3, 62, 0)), ...stop(arc(4.05, 62, 90, 0), 1.2, F(2.6, 90, 0)), ...stop(arc(4.05, 90, 118, 0), 1.2, F(3.3, 118, 0)), ...arc(4.05, 118, 138, 0)]); } },
     { who: hero, sr: 'Up the first spiral ramp.', on: () => { type(false); hero.place(RP(4.05, 138, 0)); hero.go([...R1, RP(3.4, 340, 3.3)]); } },
-    { who: hero, cam: { yaw: -25 }, sr: spoken(meru), on: () => { type(false); hero.place(RP(3.4, 340, 3.3)); hero.go([...stop(arc(3.5, 350, 390, 3.3), 1.4, F(2.2, 30, 3.3)), ...stop(arc(3.5, 30, 62, 3.3), 1, F(2.6, 62, 3.3))]); } },
+    { who: hero, cam: { yaw: -25, tall: 1.8 }, sr: spoken(meru), on: () => { type(false); hero.place(RP(3.4, 340, 3.3)); hero.go([...stop(arc(3.5, 350, 390, 3.3), 1.4, F(2.2, 30, 3.3)), ...stop(arc(3.5, 30, 62, 3.3), 1, F(2.6, 62, 3.3))]); } },
     { who: hero, sr: 'Up the second ramp to the top terrace.', on: () => { type(false); hero.place(RP(3.5, 10, 3.3)); hero.go([RP(3.5, -15, 3.3), ...R2, RP(2.6, 512, 6.6)]); } },
-    { who: hero, cam: { yaw: -35 }, sr: spoken(espark), on: () => { type(false); hero.place(RP(2.6, 510, 6.6)); hero.go([...arc(2.75, 152, 160, 6.6)], () => { hero.face = F(1.5, 160, 6.6); type(true); }); } },
+    { who: hero, cam: { yaw: -35, tall: 1.8 }, sr: spoken(espark), on: () => { type(false); hero.place(RP(2.6, 510, 6.6)); hero.go([...arc(2.75, 152, 160, 6.6)], () => { hero.face = F(1.5, 160, 6.6); type(true); }); } },
   ];
   return { main: W, phases };
 }

@@ -134,8 +134,8 @@ export default function build(k: Kit): WorldDef {
   const go = (r0: number, a0: number, r1: number, a1: number, f: V3) => () => { hero.place(HP(r0, a0)); hero.go(walk(r1, a0, a1), () => { hero.face = f; }); };
   const phases: Phase[] = [
     { space: true, at: [20, -60], dist: 2.6, sr: `Ring World: a hover-racer laps the inside of a giant ring. ${sports.f1.line}`, on: () => hero.place(HP(1.2, 60), hp(2, 90)) },
-    { who: carWalker, cam: { back: 1.25, up: 0.5, ahead: 1.6, lookUp: 0.22, side: 0 }, sr: 'Riding along behind the hover-racer, up the wall and over the top.' },
-    { who: hero, cam: { up: 0.85, back: 1.6 }, sr: `The pit lane boards, favourite drivers: ${sports.f1.drivers.map((d) => `${d.name}, number ${d.number}`).join('; ')}.`, on: go(1, 20, 0.95, 90, hp(2, 90)) },
+    { who: carWalker, cam: { back: 1.25, up: 0.5, ahead: 1.6, lookUp: 0.22, side: 0, tall: 1.2 }, sr: 'Riding along behind the hover-racer, up the wall and over the top.' },
+    { who: hero, cam: { up: 0.85, back: 1.6, tall: 1.9 }, sr: `The pit lane boards, favourite drivers: ${sports.f1.drivers.map((d) => `${d.name}, number ${d.number}`).join('; ')}.`, on: go(1, 20, 0.95, 90, hp(2, 90)) },
     { who: hero, sr: `${sports.others[0]!.name}: ${sports.others[0]!.line}`, on: go(0.95, 90, 1.15, 200, hp(2.4, 200)) },
     { who: hero, cam: { up: 0.95, back: 1.5 }, sr: `${sports.others[1]!.name}: ${sports.others[1]!.line}`, on: go(1.15, 200, 1.3, 262, hp(2.4, 262)) },
     { who: hero, cam: { up: 0.95, back: 1.5 }, sr: `${sports.others[2]!.name}: ${sports.others[2]!.line}`, on: go(1.3, 262, 0.75, 326, hp(3, 326)) },

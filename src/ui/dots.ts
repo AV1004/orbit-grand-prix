@@ -1,5 +1,5 @@
 /**
- * Progress, without words: one tiny dot per phase of the current planet, and
+ * Progress, without words: one tiny dot per phase of the current world, and
  * in story mode a thin track of the whole route above it. Purely visual
  * (aria-hidden); the offscreen mirror carries the words.
  */
