@@ -52,6 +52,8 @@ const Co=(r,h,c,x=0,y=0,z=0,p,s=8)=>{const k=mesh(new THREE.ConeGeometry(r,h,s),
 const Sp=(r,c,x=0,y=0,z=0,p,d=2)=>{const k=mesh(new THREE.IcosahedronGeometry(r,d),c,p);k.position.set(x,y,z);return k};
 const dyn=g=>{g.userData.dyn=true;return g};
 const NOPASS=[];const nopass=o=>{NOPASS.push(o);return o};
+// skinned meshes: drawn into the ink normal pass with their own skinned normal material (layer 2)
+const SKN=[];const skinnedInk=o=>{o.userData.nm=new THREE.MeshNormalMaterial({skinning:true});o.layers.enable(2);SKN.push(o);NOPASS.push(o);return o};
 function glow(p,r=.6,x=0,y=.02,z=0){const m=new THREE.Mesh(new THREE.CircleGeometry(r,20),new THREE.MeshBasicMaterial({color:0xffc977,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);p.add(m);GLOWS.push(m);nopass(m);return m}
 
 // ---------- world text (supports Gujarati) ----------
@@ -91,7 +93,7 @@ function world(radius,colorFn,parent=S,detail=5){
  return W}
 
 function bakeW(W){const g=W.g,m=W.mesh;g.updateMatrixWorld(true);
-  g.children.forEach(c=>{if(!c.isGroup||c.userData.dyn||c.userData.nocol)return;const ci=new THREE.Matrix4().copy(c.matrixWorld).invert(),bx=new THREE.Box3();
+  g.children.forEach(c=>{if(!c.isGroup||c.userData.dyn||c.userData.nocol)return;let dd=false;c.traverse(o=>{if(o.userData.dyn)dd=true});if(dd)return;const ci=new THREE.Matrix4().copy(c.matrixWorld).invert(),bx=new THREE.Box3();
    c.traverse(o=>{if(!o.isMesh||!o.geometry)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();bx.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(ci,o.matrixWorld)))});
    const sz=bx.getSize(new V3());if(sz.y>.7&&Math.max(sz.x,sz.z)>.6&&bx.min.y<.3){c.updateMatrix();W.cols.push({inv:c.matrix.clone().invert(),box:bx,p:c.position.clone()})}});
   const inv=new THREE.Matrix4().copy(g.matrixWorld).invert(),buckets=new Map(),kill=[];
@@ -135,6 +137,7 @@ function animPerson(p,dt,moving,bounce=0){const u=p.userData;u.t+=dt*(moving?10:
  const a=moving?Math.sin(u.t)*.65:0;u.legL.rotation.x=a;u.legR.rotation.x=-a;u.armL.rotation.x=-a*.7;u.armR.rotation.x=u.wave?0:a*.7;
  u.armR.rotation.z=u.wave?2.7+Math.sin(u.t*3)*.3:0;u.body.position.y=.4+(moving?Math.abs(Math.sin(u.t))*.035:Math.sin(u.t*1.3)*.008)+bounce*Math.abs(Math.sin(u.t*.5))*.4;
  if(u.cup&&!moving)u.armR.rotation.x=-1.25+Math.max(0,Math.sin(u.t*.7))*.6;
+if(u.body&&u.by!=null)u.body.position.y=u.by+(moving?Math.abs(Math.sin(u.t))*.035:0);
  if(u.type&&!moving){u.armL.rotation.x=-1.1+Math.sin(u.t*6)*.12;u.armR.rotation.x=-1.1+Math.cos(u.t*6)*.12}
  u.head.rotation.y=moving?0:Math.sin(u.t*.4)*.25}
 const ll=(lat,lon,w=0,h=0,f=null)=>({v:unit(lat,lon),w,h,f});
@@ -247,13 +250,14 @@ function render(){const bg=S.background,fog=S.fog;
  // normals pass (no fog, no sky, no lines/glows)
  S.background=null;S.fog=null;S.overrideMaterial=NMAT;NOPASS.forEach(o=>o.visible=false);STARS.visible=false;R.setClearColor(0x000000,1);
  R.setRenderTarget(RTN);R.render(S,cam);
+ if(SKN.length){S.overrideMaterial=null;const ac=R.autoClear;R.autoClear=false;SKN.forEach(o=>{o.userData.m0=o.material;o.material=o.userData.nm;o.visible=true});cam.layers.set(2);R.render(S,cam);cam.layers.set(0);SKN.forEach(o=>{o.material=o.userData.m0;o.visible=false});R.autoClear=ac}
  S.overrideMaterial=null;NOPASS.forEach(o=>o.visible=true);STARS.visible=true;S.background=bg;S.fog=fog;
  R.setRenderTarget(RT);R.render(S,cam);R.setRenderTarget(null);
  Object.assign(POST.uniforms.tC,{value:RT.texture});POST.uniforms.tN.value=RTN.texture;POST.uniforms.tD.value=RT.depthTexture;POST.uniforms.near.value=cam.near;POST.uniforms.far.value=cam.far;POST.uniforms.ink.value.copy(ENVK.ink);
  R.render(QS,QC)}
 
 // ---------- shell: phases, camera, taps, theme, time ----------
-let MAIN=null,PH=[],pi=-1,CUR=null,tr=0;const UPD=[];
+let MAIN=null,PH=[],pi=-1,CUR=null,tr=0;const UPD=[],LATE=[];
 const camGoal=new V3(),tgtGoal=new V3(),upGoal=new V3(0,1,0),tgtNow=new V3();let yawOff=0,pitchOff=0;
 function spaceGoal(ph){const W=ph.W||MAIN;W.g.updateMatrixWorld(true);const c=W.g.getWorldPosition(new V3());
  const dir=unit(ph.at?ph.at[0]-(ph.tilt==null?24:ph.tilt):10,ph.at?ph.at[1]:0).applyQuaternion(W.g.getWorldQuaternion(new THREE.Quaternion()));
@@ -288,7 +292,7 @@ function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/in
 addEventListener('resize',size);size();
 const clk=new THREE.Clock();let T=0;const tmpC=new V3();
 function frame(){const dt=Math.min(clk.getDelta(),.05);T+=dt;applyTod();
- UPD.forEach(f=>f(dt,T));WALKERS.forEach(w=>w.update(dt));avoidPass(dt);
+ UPD.forEach(f=>f(dt,T));WALKERS.forEach(w=>w.update(dt));avoidPass(dt);LATE.forEach(f=>f(dt));
  if(CUR){if(CUR.space)spaceGoal(CUR);else chaseGoal(CUR);tr=Math.min(1,tr+dt/(RM?.01:(CUR.space?2.4:3.2)));
   if(CUR.space&&tr>=1){if(!ctl.enabled){ctl.target.copy(tgtGoal);cam.up.set(0,1,0);ctl.enabled=true}ctl.update()}
   else{const k=1-Math.exp(-dt*(tr<1?1.5+tr*4:4.5));cam.position.lerp(camGoal,k);tgtNow.lerp(tgtGoal,k);cam.up.lerp(upGoal,k).normalize();cam.lookAt(tgtNow)}}

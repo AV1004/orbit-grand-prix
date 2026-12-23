@@ -29,3 +29,6 @@ The car is a generic open-wheel racer: no real team, livery, sponsor or driver.
 | [Blender](https://www.blender.org) as the `bpy` Python module (asset build only, not shipped) | GPL-2.0-or-later (applies to Blender itself, not to its output) |
 
 Fonts: the system UI font stack; no web fonts are downloaded.
+
+## Little-me character
+- Based on "Cute Anime Boy" from CGTrader (Royalty Free licence), edited by the site owner: black hair, black full-length pants. Used only inside this site; not for resale or separate download.

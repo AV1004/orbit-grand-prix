@@ -9,7 +9,11 @@ You are rebuilding my 3D portfolio in this repo (currently "orbit-grand-prix"; n
 The approved design is in docs/previews/. Open every file before planning:
 - 01-star.html … 10-signal.html: one working preview per world. Each has a phase-by-phase "Preview note" describing exactly what happens, plus Night/Morning and White/Cyan toggles.
 - engine-reference.js: the preview engine. It covers the ink-line post-process, cel shading, night/morning lighting, the anime character, walkers on spheres and on arbitrary paths, the smart chase camera with collision, and the bake/merge step.
-- docs/models/ (if present): Blender-made .glb models and their .blend sources. Use them as the art baseline.
+- 11-little-me.html: the APPROVED little-me character walking the pol street, with neighbours. This is exactly how he must look and move.
+- docs/models/: Blender-made .glb models and their .blend sources. They set the art baseline.
+  - little_me_anime.glb / little_me_anime.blend: THE little-me character (approved, required, see section 3).
+  - house_a–d.glb, tapri.glb, build_models.py: pol houses and the chai tapri.
+  - tools/anime_edit.py, tools/anime_export.py: the Blender scripts that made the character edits (black hair, black pants) and the web export.
 These previews are the source of truth for layout, story beats and feel. Rebuild them properly as production code at much higher quality. Don't paste the preview code in as-is.
 
 Read the existing repo first, then follow the phases at the bottom. Ask me whenever something is unclear. Never invent personal facts: all words come from src/content/portfolio.ts. Keep its no-client-names rule.
@@ -21,14 +25,24 @@ REMOVE: everything from the previous concepts: the car game, real-planet solar s
 ## 2. Art direction (must match the previews, then go beyond them)
 - Cel shading: two-tone toon (lit and shadow) with cool teal-tinted shadows. Muted palette: grey-green concrete, cream, teal, mustard, brick red, soft pink, navy windows. Keep all colours in one colour-atlas module so a mood can change globally.
 - Hand-drawn ink lines: a post-process pass that detects depth and normal edges, giving outlines plus interior creases, with slight wobble and varying line weight. Add a light paper grain. Line colour follows time of day.
-- Low-poly but detailed models, authored in Blender (bevelled edges, rounded shapes, hand-placed detail) and exported as .glb. Compress with gltf-transform/Draco/KTX2. Any external asset must be CC0 and listed in CREDITS.md.
+- Low-poly but detailed models, authored in Blender (bevelled edges, rounded shapes, hand-placed detail) and exported as .glb. Compress with gltf-transform/Draco/KTX2. Any external asset must be CC0, or licensed like the little-me character (see section 3), and listed in CREDITS.md.
 - Time of day: NIGHT is the default (glowing windows, street lamps with light pools, string lights, stars, a campfire). A "Morning" toggle switches to a teal day sky like Messenger. The theme toggle stays: White (default UI) and Cyan.
 - Inside a world: day/night sky colour and fog. From space: a starfield. Light follows the camera so the visible side is always lit.
 - No headings, no floating labels, no cards, no instruction text anywhere. The only words are signs built into the world (shop boards, nameplates, building signs, trackside boards), drawn with crisp SDF text (troika-three-text). Gujarati script must render (Noto Sans Gujarati).
 
 ## 3. Characters
-- Little-me: an original anime-style character modelled on the preview. Big head, spiky black hair, blue jacket with white trim and collar, dark pants, brown bag, chunky sneakers. Rig with idle, walk, typing, holding a cup, waving and a low-gravity bounce. A Blender .glb with a skeleton is preferred.
-- NPCs: varied people (clothes, hair, kids, elders, dresses) walking loops or standing (chai drinkers, kids running in the plaza). Plus animals: a cow, a dog, pigeons. Keep them cheap: instanced/shared materials, simple animation.
+LITTLE-ME MUST BE docs/models/little_me_anime.glb. Do not model, generate, swap or restyle a different character. It is the CGTrader "Cute Anime Boy", already edited and approved:
+- Black hair (texture Hair_black, cool sheen) and full-length BLACK pants covering the legs down to the shoes. Red zip hoodie with drawstrings, red/orange shoes, big anime eyes. Keep all of this exactly. Only change it if I ask.
+- It is a skinned mesh with a Rigify-style skeleton ("metarig"). In three.js the bone names lose their dots: thighL/thighR, shinL/shinR, upper_armL/upper_armR, forearmL/forearmR, Head, spine…
+- Rest pose is an A-pose: the arms already point about 45° down. To stand naturally, rotate each upper arm a further ~0.62 rad (≈35°) towards the body, in model space. Going further (e.g. 1.15 rad) hides the hands behind his back. This was a bug I rejected, so check that both hands are visible at his sides from the front.
+- Animation: 11-little-me.html drives the bones procedurally (in world/model space: q_local = parentWorld⁻¹ · (M·Δ·M⁻¹) · parentWorld · rest). Leg swing from the thighs, arm swing, small body bob and head turn, all keyed to walk speed. For production, author proper clips in Blender on this same rig (idle, walk, typing, holding a cup, wave, low-gravity bounce, sit) and play them with AnimationMixer. Keep the procedural version as the fallback.
+- Scale: he stands about 0.5 world units tall next to houses about 1.5 tall (in the preview the inner model is scaled 0.224 inside a 0.5 group). Keep that proportion.
+- Materials: use the model's own textures (Body & Shoes, Clothes, Face, Hair_black) on two-tone toon materials with the shared gradient, sRGB textures, DoubleSide, cast and receive shadows.
+- Ink lines on skinned meshes: the normal pass must use a SKINNED normal material per skinned mesh (the preview renders them on layer 2 after the main normal pass; see skinnedInk() in engine-reference.js). A plain overrideMaterial draws him in his rest pose and leaves "ghost" outlines next to him. That was a bug, so don't reintroduce it.
+- Collisions: characters are dynamic. The bake step must never turn a group containing a character into a camera collider (bakeW skips any group with a dyn descendant). Thin street props (lamp posts) are marked nocol, or the camera jumps onto the roofs.
+- Web size: the glb is ~7.5 MB with 2048² textures. Compress it (gltf-transform: KTX2/Basis textures, meshopt or Draco geometry, prune unused data) to about 2 MB or less, and lazy-load it after the star screen. Keep the .blend as the editable source.
+- Licence: CGTrader Royalty Free. Use inside this site is fine, but the model must not be sold or offered as a separate download. Add to CREDITS.md and the site credits: "Character based on 'Cute Anime Boy' from CGTrader, edited." Never link to or expose the .blend from the deployed site; ship only the compressed web glb.
+- NPCs: reuse the SAME base model, with variety from hue-shifted hoodie textures (as in the preview: blue, green, mustard, others), slightly different heights, and later extra outfits made in Blender on the same rig. Also kids (scaled ~0.8), elders (slower walk), and animals: a cow, a dog, pigeons. Use SkeletonUtils.clone, shared geometry/textures, and simple animation. Nobody walks through anybody: keep the crowd-avoidance logic (separation, sidestep to the right, slow down, hero has priority).
 
 ## 4. Movement, camera, interaction
 - Walkers must work on any surface: spheres (Origin, Moon, Escape, Signal) and arbitrary paths with their own up-vector (terraces, bridges, cube faces, ring hub, thali plate, lift rides). The engine reference has both.
@@ -63,8 +77,8 @@ REMOVE: everything from the previous concepts: the car game, real-planet solar s
 - Build stays green: typecheck, TODO check, prerender. Add a ?debug overlay (fps, draw calls, camera state) and a ?world=<id>&phase=<n> deep link for testing.
 
 ## Phases (stop at each checkpoint, show me screenshots or a short recording on a 390px portrait phone viewport and on desktop, then wait for my OK)
-1. Plan: audit the repo, docs/previews and docs/models. List what you'll delete and keep, the module plan, which models still need making, and new portfolio.ts fields. Ask which Kimi, plus anything else unclear. → Checkpoint.
-2. Engine: renderer + ink post-process + cel shading + night/morning + chase camera with collision + both walker types + the anime character, shown in a small test world. → Checkpoint.
+1. Plan: audit the repo, docs/previews (including 11-little-me.html) and docs/models. List what you'll delete and keep, the module plan, which models still need making, and new portfolio.ts fields. Ask which Kimi, plus anything else unclear. → Checkpoint.
+2. Engine + little-me: renderer + ink post-process (with the skinned normal pass) + cel shading + night/morning + chase camera with collision + both walker types + crowd avoidance. Then load docs/models/little_me_anime.glb (compressed) and reproduce 11-little-me.html in a small test world: him walking, stopping at the tapri, and the face-to-face shot with both hands visible, plus hue-shifted NPCs. Show front, side, back and walking views. → Checkpoint.
 3. Star system: Reactor Core, orbits, ship flights, story mode, tap stepping, corner icons. → Checkpoint.
 4. Worlds, one at a time in this order: Origin + Moon, Career Spire, Workshop, Tech Cube, Ring World, Arcade Asteroid, Thali Planet, Escape Island, Signal Asteroid. Stop after EACH world for my review.
 5. Polish: NPC variety, ambient sounds per world (off by default), mobile performance pass, accessibility pass, Recruiter mode check. Then rename the repo/Vercel project to "heliosphere" (ask me before renaming) and deploy.
