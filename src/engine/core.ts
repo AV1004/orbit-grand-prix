@@ -8,6 +8,7 @@
  *     normal pass (layer 2) so their outlines follow the pose.
  */
 import * as THREE from 'three';
+import { breathe } from './breathe.ts';
 
 export type Tod = 'night' | 'morning';
 export type ThemeName = 'white' | 'cyan';
@@ -205,6 +206,70 @@ export class Engine {
   /** Attach shared lights and stars to the scene about to be drawn. */
   adopt(scene: THREE.Scene): void {
     if (this.amb.parent !== scene) { scene.add(this.amb, this.sunL, this.sunL.target, this.stars); }
+  }
+
+  /**
+   * Get a scene onto the graphics card before anyone looks at it: shaders are
+   * compiled in the background, then geometry and textures go up a few objects
+   * per frame, drawn into a tiny target. The first real frame then costs no
+   * more than any other. Lights stay on throughout, because their number is
+   * part of every shader.
+   */
+  async warm(scene: THREE.Scene, reg: Reg, onProgress: (f: number) => void): Promise<void> {
+    const R = this.renderer, cam = new THREE.PerspectiveCamera(60, 1, 0.1, 500), LAYER = 6;
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    const lights: THREE.Object3D[] = [], items: THREE.Object3D[] = [], skinned = new Set<THREE.Object3D>(reg.skinned), nopass = new Set(reg.nopass);
+    cam.position.set(0, 0, 60);
+    cam.updateMatrixWorld();
+    cam.layers.set(LAYER);
+    const into = (f: () => void) => {
+      this.adopt(scene);
+      for (const l of lights) l.layers.enable(LAYER);
+      R.setRenderTarget(rt);
+      f();
+      R.setRenderTarget(null);
+      // the shared lights belong to whichever scene is on screen
+      for (const l of [this.amb, this.sunL]) l.layers.disable(LAYER);
+    };
+    this.adopt(scene);
+    scene.traverse((o) => {
+      if ((o as THREE.Light).isLight) lights.push(o);
+      else if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) { if (o !== this.stars) items.push(o); }
+    });
+    if (R.extensions.has('KHR_parallel_shader_compile')) {
+      let ready: Promise<unknown> = Promise.resolve();
+      into(() => { ready = R.compileAsync(scene, cam); });
+      await Promise.race([ready, new Promise((r) => setTimeout(r, 6000))]);
+    }
+    let i = 0, size = 4;
+    while (i < items.length) {
+      await breathe(true);
+      const part = items.slice(i, i + size), t0 = performance.now(), culled = part.map((o) => o.frustumCulled);
+      for (const o of part) { o.layers.enable(LAYER); o.frustumCulled = false; }
+      into(() => {
+        R.shadowMap.needsUpdate = true;
+        R.render(scene, cam);
+        if (!this.inkOn) return;
+        const bg = scene.background, fog = scene.fog, own = part.filter((o) => skinned.has(o)) as THREE.SkinnedMesh[];
+        scene.background = null; scene.fog = null;
+        for (const o of part) if (nopass.has(o) || skinned.has(o)) o.layers.disable(LAYER);
+        scene.overrideMaterial = this.nmat;
+        R.render(scene, cam);
+        scene.overrideMaterial = null;
+        const was = own.map((o) => o.material);
+        for (const o of own) { o.layers.enable(LAYER); o.material = o.userData.nm as THREE.Material; }
+        if (own.length) R.render(scene, cam);
+        own.forEach((o, j) => { o.material = was[j]!; });
+        scene.background = bg; scene.fog = fog;
+      });
+      part.forEach((o, j) => { o.layers.disable(LAYER); o.frustumCulled = culled[j]!; });
+      i += part.length;
+      const ms = performance.now() - t0;
+      size = Math.max(1, Math.min(40, Math.round(size * Math.max(0.4, Math.min(2, 8 / Math.max(ms, 0.5))))));
+      onProgress(i / items.length);
+    }
+    for (const l of lights) l.layers.disable(LAYER);
+    rt.dispose();
   }
 
   render(scene: THREE.Scene, reg: Reg): void {

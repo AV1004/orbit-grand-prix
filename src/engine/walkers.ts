@@ -15,6 +15,9 @@ export interface PP { p: V3; n: V3; w: number; f: V3 | null; ride: boolean }
 export const P = (x: number, y: number, z: number, o: { n?: V3; w?: number; f?: V3 | null; ride?: boolean } = {}): PP =>
   ({ p: new V3(x, y, z), n: o.n || new V3(0, 1, 0), w: o.w || 0, f: o.f || null, ride: !!o.ride });
 
+/** A start a phase asked for, kept until the runner knows whether he can walk there. */
+interface Pend<T> { pt: T; face: V3 | null; pts: T[]; done: (() => void) | null }
+
 export interface Walker {
   W: World;
   p: THREE.Group;
@@ -28,7 +31,16 @@ export interface Walker {
   push: V3;
   avoid: V3;
   hero: boolean;
-  bounce: number;
+  /** while a phase starts, `place` only notes where he should be (see WorldRun.go) */
+  held: boolean;
+  /** he has somewhere to go */
+  readonly busy: boolean;
+  /** pace while catching up with the next phase (1 = normal) */
+  readonly boost: number;
+  /** world units he would walk to reach the noted start (-1 = none noted) */
+  gap(): number;
+  /** Take up the noted start: `cut` puts him there, otherwise he walks on from where he is. */
+  settle(cut: boolean): void;
   update(dt: number): void;
 }
 export interface SWalker extends Walker { W: SphereWorld; cur: V3; h: number; place(pt: LL, faceV?: V3 | null): void; go(pts: LL[], done?: () => void): void }
@@ -38,39 +50,114 @@ const m4 = new THREE.Matrix4(), tq = new THREE.Quaternion(), tf = new V3(), tr =
 function basisQ(n: V3, f: V3, out: THREE.Quaternion): THREE.Quaternion {
   return out.setFromRotationMatrix(m4.makeBasis(tr.crossVectors(n, f), n, f));
 }
+/** Seconds he takes to catch up with a phase he was tapped into early, and the most he hurries. */
+const CATCH_UP = 1.1, HURRY = 3.2;
+const turnK = (dt: number, boost: number) => 1 - Math.exp(-dt * 10.5 * (1 + (boost - 1) * 0.25));
 
-export function walker(list: Walker[], W: SphereWorld, p: THREE.Group, speed = 1.1, opt: { loop?: LL[]; bounce?: number } = {}): SWalker {
-  let route: LL[] = [], seg: { h0: number; tot: number } | null = null, done: (() => void) | null = null;
+/** What both kinds of walker share: the route, waits, easing in and out of a walk, catching up. */
+class Route<T extends { w: number; f: V3 | null }> {
+  pts: T[] = [];
+  done: (() => void) | null = null;
+  pend: Pend<T> | null = null;
+  /** waypoints left to hurry over, and how fast */
+  rush = 0;
+  boost = 1;
+  /** 0 → 1 as he gets going */
+  ease = 0;
+  /** distance for this frame; slows for a stop, eases away from one */
+  step(st: Walker, dt: number, left: number): number {
+    const t = this.pts[0]!, stops = t.w > 0 || (this.pts.length === 1 && !st.loop);
+    this.ease = Math.min(1, this.ease + dt * 5);
+    if (!this.rush && this.boost > 1) { this.boost = 1 + (this.boost - 1) * Math.exp(-dt * 8); if (this.boost < 1.03) this.boost = 1; }
+    const s = st.p.scale.x / 0.5, brake = stops ? clamp(left / (0.22 * s), 0.3, 1) : 1;
+    return st.speed * st.slowK * this.boost * dt * Math.min(0.25 + this.ease * 0.75, brake);
+  }
+  /** Take the first waypoint off the route; true when he stops there. */
+  arrive(st: Walker): boolean {
+    const t = this.pts.shift()!;
+    if (this.rush > 0) this.rush--;
+    st.wait = t.w;
+    if (!this.pts.length || t.w > 0) st.face = t.f;
+    if (!this.pts.length && this.done) { const d = this.done; this.done = null; d(); return true; }
+    if (!this.pts.length && st.loop && t.w <= 0) this.pts = (st.loop as T[]).slice();
+    return t.w > 0 || !this.pts.length;
+  }
+  /** Walk on through what is left of the old route, then the new one. */
+  join(st: Walker, gap: number, bare: (t: T) => T): void {
+    const q = this.pend!;
+    this.pend = null;
+    const old = gap > 0.02 ? [...this.pts.map(bare), q.pts.length ? bare(q.pt) : { ...q.pt, w: 0, f: q.face }] : [];
+    this.pts = [...old, ...q.pts];
+    this.done = q.done;
+    this.rush = old.length;
+    this.boost = old.length ? clamp(gap / (st.speed * CATCH_UP), 1, HURRY) : 1;
+    st.wait = 0;
+    st.face = this.pts.length ? null : q.face;
+  }
+}
+
+export function walker(list: Walker[], W: SphereWorld, p: THREE.Group, speed = 1.1, opt: { loop?: LL[] } = {}): SWalker {
+  const rt = new Route<LL>();
+  let seg: { h0: number; tot: number } | null = null;
   const st: SWalker = {
-    W, p, speed, moving: false, wait: 0, loop: opt.loop || null, face: null, slowK: 1, slowT: 1, push: new V3(), avoid: new V3(), hero: !opt.loop, bounce: opt.bounce || 0,
+    W, p, speed, moving: false, wait: 0, loop: opt.loop || null, face: null, slowK: 1, slowT: 1, push: new V3(), avoid: new V3(), hero: !opt.loop, held: false,
     cur: unit(0, 0), h: 0,
-    place(pt, faceV) { st.cur = pt.v.clone(); st.h = pt.h || 0; route = []; seg = null; st.face = faceV || null; done = null; st.wait = 0; pose(faceV || null, false); },
-    go(pts, d) { route = pts.slice(); seg = null; st.wait = 0; done = d || null; st.face = null; },
+    get busy() { return rt.pts.length > 0 && !st.loop; },
+    get boost() { return rt.boost; },
+    place(pt, faceV) {
+      if (st.held) { rt.pend = { pt, face: faceV || null, pts: [], done: null }; return; }
+      st.cur = pt.v.clone(); st.h = pt.h || 0; rt.pts = []; rt.done = null; rt.rush = 0; rt.boost = 1; rt.ease = 0; seg = null; st.face = faceV || null; st.wait = 0; st.avoid.set(0, 0, 0);
+      pose(faceV || null, 1);
+    },
+    go(pts, d) {
+      if (st.held && rt.pend) { rt.pend.pts = pts.slice(); rt.pend.done = d || null; return; }
+      rt.pts = pts.slice(); seg = null; st.wait = 0; rt.done = d || null; st.face = null;
+    },
+    gap() {
+      if (!rt.pend) return -1;
+      let a = st.cur, l = 0;
+      for (const t of [...rt.pts, rt.pend.pt]) { l += a.angleTo(t.v); a = t.v; }
+      return l * W.r;
+    },
+    settle(cut) {
+      const q = rt.pend;
+      if (!q) return;
+      if (cut) { rt.pend = null; st.place(q.pt, q.face); if (q.pts.length) st.go(q.pts, q.done || undefined); return; }
+      rt.join(st, st.gap(), (t) => ({ ...t, w: 0, f: null }));
+      seg = null;
+    },
     update(dt) {
-      if (!route.length && st.loop && st.wait <= 0) st.go(st.loop as LL[]);
-      if (st.wait > 0) { st.wait -= dt; st.moving = false; }
-      else if (route.length) {
-        const tg = route[0]!;
-        if (!seg) seg = { h0: st.h, tot: Math.max(1e-4, st.cur.angleTo(tg.v)) };
-        const step = (st.speed * st.slowK * dt) / W.r, left = st.cur.angleTo(tg.v);
-        if (left <= step) {
-          st.cur.copy(tg.v); st.h = tg.h || 0; st.wait = tg.w || 0; st.face = tg.f || null; route.shift(); seg = null;
-          if (!route.length && done) { const d = done; done = null; d(); }
-        } else {
-          const ax = new V3().crossVectors(st.cur, tg.v).normalize(), next = st.cur.clone().applyAxisAngle(ax, step);
-          st.h = lerp(seg.h0, tg.h || 0, clamp(1 - (left - step) / seg.tot, 0, 1));
-          pose(next, true);
-          st.cur.copy(next);
-          st.moving = true;
-          animPerson(p, dt, true, st.bounce);
-          return;
+      if (!rt.pts.length && st.loop && st.wait <= 0) st.go(st.loop as LL[]);
+      st.moving = false;
+      if (st.wait > 0) st.wait -= dt;
+      else if (rt.pts.length) {
+        let step = rt.step(st, dt, st.cur.angleTo(rt.pts[0]!.v) * W.r) / W.r, toward: V3 | null = null;
+        st.moving = true;
+        // several short legs may fit in one frame: spend the whole step, never pause at a waypoint
+        for (let guard = 0; rt.pts.length && guard < 12; guard++) {
+          const tg = rt.pts[0]!, left = st.cur.angleTo(tg.v);
+          if (!seg) seg = { h0: st.h, tot: Math.max(1e-4, left) };
+          if (left > step) {
+            const ax = new V3().crossVectors(st.cur, tg.v).normalize();
+            toward = st.cur.clone().applyAxisAngle(ax, step);
+            const n = toward.clone();
+            st.h = lerp(seg.h0, tg.h || 0, clamp(1 - (left - step) / seg.tot, 0, 1));
+            toward.applyAxisAngle(ax, 0.02);
+            st.cur.copy(n);
+            break;
+          }
+          step -= left;
+          st.cur.copy(tg.v); st.h = tg.h || 0; seg = null;
+          if (rt.arrive(st)) { st.moving = false; break; }
         }
-      } else st.moving = false;
-      pose(st.face, true);
-      animPerson(p, dt, false, st.bounce);
+        if (st.moving) { pose(toward, turnK(dt, rt.boost)); animPerson(p, dt, true, 1 + (rt.boost - 1) * 0.4); return; }
+      }
+      rt.ease = 0;
+      pose(st.face, turnK(dt, 1));
+      animPerson(p, dt, false);
     },
   };
-  function pose(toward: V3 | null, smooth: boolean) {
+  function pose(toward: V3 | null, k: number) {
     const n = st.cur.clone().normalize();
     p.position.copy(n).multiplyScalar(W.r + st.h - 0.01);
     if (toward) {
@@ -82,55 +169,89 @@ export function walker(list: Walker[], W: SphereWorld, p: THREE.Group, speed = 1
       if (f.lengthSq() < 1e-8) f.set(1, 0, 0).projectOnPlane(n);
       basisQ(n, f.normalize(), tq);
     }
-    if (smooth) p.quaternion.slerp(tq, 0.16); else p.quaternion.copy(tq);
+    if (k < 1) p.quaternion.slerp(tq, k); else p.quaternion.copy(tq);
   }
   W.g.add(p);
   list.push(st);
   return st;
 }
 
-export function walkerP(list: Walker[], W: PathWorld, p: THREE.Group, speed = 1.1, opt: { loop?: PP[]; bounce?: number } = {}): PWalker {
-  let route: PP[] = [], done: (() => void) | null = null;
+export function walkerP(list: Walker[], W: PathWorld, p: THREE.Group, speed = 1.1, opt: { loop?: PP[] } = {}): PWalker {
+  const rt = new Route<PP>();
   const dir = new V3(0, 0, 1);
-  const orient = (fwd: V3, smooth: boolean) => {
+  const orient = (fwd: V3, k: number) => {
     const f = fwd.clone().projectOnPlane(st.n);
     if (f.lengthSq() < 1e-8) return;
     basisQ(st.n, f.normalize(), tq);
-    if (smooth) p.quaternion.slerp(tq, 0.16); else p.quaternion.copy(tq);
+    if (k < 1) p.quaternion.slerp(tq, k); else p.quaternion.copy(tq);
   };
   const st: PWalker = {
-    W, p, speed, moving: false, wait: 0, loop: opt.loop || null, face: null, slowK: 1, slowT: 1, push: new V3(), avoid: new V3(), hero: !opt.loop, bounce: opt.bounce || 0,
+    W, p, speed, moving: false, wait: 0, loop: opt.loop || null, face: null, slowK: 1, slowT: 1, push: new V3(), avoid: new V3(), hero: !opt.loop, held: false,
     cur: new V3(), n: new V3(0, 1, 0),
+    get busy() { return rt.pts.length > 0 && !st.loop; },
+    get boost() { return rt.boost; },
     place(pt, faceV) {
-      st.cur.copy(pt.p); st.n.copy(pt.n).normalize(); route = []; done = null; st.face = faceV || null; st.wait = 0;
+      if (st.held) { rt.pend = { pt, face: faceV || null, pts: [], done: null }; return; }
+      st.cur.copy(pt.p); st.n.copy(pt.n).normalize(); rt.pts = []; rt.done = null; rt.rush = 0; rt.boost = 1; rt.ease = 0; st.face = faceV || null; st.wait = 0; st.avoid.set(0, 0, 0);
       p.position.copy(st.cur);
-      orient(faceV ? faceV.clone().sub(st.cur) : dir, false);
+      orient(faceV ? faceV.clone().sub(st.cur) : dir, 1);
     },
-    go(pts, d) { route = pts.slice(); st.wait = 0; done = d || null; st.face = null; },
+    go(pts, d) {
+      if (st.held && rt.pend) { rt.pend.pts = pts.slice(); rt.pend.done = d || null; return; }
+      rt.pts = pts.slice(); st.wait = 0; rt.done = d || null; st.face = null;
+    },
+    gap() {
+      if (!rt.pend) return -1;
+      let a = st.cur, l = 0;
+      for (const t of [...rt.pts, rt.pend.pt]) { l += a.distanceTo(t.p); a = t.p; }
+      return l;
+    },
+    settle(cut) {
+      const q = rt.pend;
+      if (!q) return;
+      if (cut) {
+        rt.pend = null;
+        // set off in the direction of the walk, not where he last looked
+        const to = q.pts.find((t) => t.p.distanceToSquared(q.pt.p) > 1e-4);
+        st.place(q.pt, q.face ?? (to ? to.p : null));
+        if (q.pts.length) st.go(q.pts, q.done || undefined);
+        return;
+      }
+      rt.join(st, st.gap(), (t) => ({ ...t, w: 0, f: null }));
+    },
     update(dt) {
-      if (!route.length && st.loop && st.wait <= 0) st.go(st.loop as PP[]);
-      if (st.wait > 0) { st.wait -= dt; st.moving = false; }
-      else if (route.length) {
-        const tg = route[0]!, d = tg.p.clone().sub(st.cur), len = d.length(), step = st.speed * st.slowK * dt;
-        if (len <= step) {
-          st.cur.copy(tg.p); st.n.copy(tg.n).normalize(); st.wait = tg.w; st.face = tg.f; route.shift();
-          if (!route.length && done) { const f = done; done = null; f(); }
-        } else {
-          d.normalize();
-          st.cur.addScaledVector(d, step);
-          st.n.lerp(tg.n, clamp(step / len, 0, 1)).normalize();
-          p.position.copy(st.cur);
-          st.moving = true;
-          if (tg.ride) { animPerson(p, dt, false, st.bounce); return; }
-          dir.copy(d);
-          orient(d, true);
-          animPerson(p, dt, true, st.bounce);
+      if (!rt.pts.length && st.loop && st.wait <= 0) st.go(st.loop as PP[]);
+      st.moving = false;
+      if (st.wait > 0) st.wait -= dt;
+      else if (rt.pts.length) {
+        let step = rt.step(st, dt, st.cur.distanceTo(rt.pts[0]!.p));
+        const ride = rt.pts[0]!.ride;
+        st.moving = true;
+        for (let guard = 0; rt.pts.length && guard < 12; guard++) {
+          const tg = rt.pts[0]!, d = tg.p.clone().sub(st.cur), len = d.length();
+          if (len > step) {
+            d.divideScalar(len);
+            st.cur.addScaledVector(d, step);
+            st.n.lerp(tg.n, clamp(step / len, 0, 1)).normalize();
+            if (!tg.ride) dir.copy(d);
+            break;
+          }
+          step -= len;
+          st.cur.copy(tg.p); st.n.copy(tg.n).normalize();
+          if (rt.arrive(st)) { st.moving = false; break; }
+        }
+        p.position.copy(st.cur);
+        if (st.moving) {
+          if (ride) { animPerson(p, dt, false); return; }
+          orient(dir, turnK(dt, rt.boost));
+          animPerson(p, dt, true, 1 + (rt.boost - 1) * 0.4);
           return;
         }
-      } else st.moving = false;
+      }
+      rt.ease = 0;
       p.position.copy(st.cur);
-      if (st.face) orient(st.face.clone().sub(st.cur), true);
-      animPerson(p, dt, false, st.bounce);
+      if (st.face) orient(st.face.clone().sub(st.cur), turnK(dt, 1));
+      animPerson(p, dt, false);
     },
   };
   W.g.add(p);

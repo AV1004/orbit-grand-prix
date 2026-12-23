@@ -12,12 +12,14 @@ import { D2R, V3, clamp, mat, toonMat, type Kit } from '../../engine/kit.ts';
 import type { WorldDef } from '../../engine/runner.ts';
 import { P, walkerP, type Walker } from '../../engine/walkers.ts';
 import { me, npcP } from '../common.ts';
+import { breathe } from '../../engine/breathe.ts';
 
-export default function build(k: Kit): WorldDef {
+export default async function build(k: Kit): Promise<WorldDef> {
   k.setSeed(41);
   const { B, Cy, Co, Sp, To, G, rnd, pick, sign, dyn } = k;
   const RR = 8.2, BW = 2.6, W = k.pathWorld(8.5);
   const NEON = k.neon(0x4fe3ff), NEON2 = k.neon(0xff5fd2), RED = k.neon(0xff3a3a);
+  await breathe();
   // the ring
   const hull = k.mesh(new THREE.CylinderGeometry(RR + 0.35, RR + 0.35, BW + 0.4, 96, 1, true), toonMat({ color: 0x5a6570, side: THREE.DoubleSide }), W.g); hull.rotation.x = Math.PI / 2;
   const track = k.mesh(new THREE.CylinderGeometry(RR, RR, BW, 128, 1, true), toonMat({ color: 0x3d434c, side: THREE.BackSide }), W.g); track.rotation.x = Math.PI / 2;
@@ -36,6 +38,7 @@ export default function build(k: Kit): WorldDef {
     for (let r = 0; r < 3; r++) { B(2.2, 0.25 + r * 0.25, 0.3, 0xb7bfb3, 0, 0, -r * 0.3, g); for (let j = 0; j < 9; j++) if (rnd() < 0.85) { const c = pick([0xc4564a, 0x4f7fc4, 0xdcaa3e, 0xf2efe6, 0x4f9c95]); B(0.09, 0.12, 0.08, c, -0.95 + j * 0.24, 0.25 + r * 0.25, -r * 0.3, g); Sp(0.045, 0x3a2a20, -0.95 + j * 0.24, 0.42 + r * 0.25, -r * 0.3, g, 0); } }
     W.atN(g, onRing(a, BW / 2 + 0.55), inN(a), new V3(0, 0, -1));
   }
+  await breathe();
   // hub
   const HUB = 3.1;
   Cy(HUB, HUB, 0.35, 0xc9cdbf, 0, -0.35, 0, W.g, 40); Cy(HUB + 0.06, HUB + 0.06, 0.1, 0x8fb0c4, 0, -0.45, 0, W.g, 40);
@@ -47,9 +50,11 @@ export default function build(k: Kit): WorldDef {
   for (const a of [25, 145, 232, 294]) { const g = k.nocol(G()); Cy(0.02, 0.03, 1.2, 0x3d4549, 0, 0, 0, g, 6); B(0.1, 0.06, 0.1, LAMPM, 0, 1.2, 0, g); k.glow(g, 0.6, 0, 0.03, 0); k.pointLight(g, 1.2, 3.2, 0xffdca0, 0, 1.1, 0); g.position.set(Math.cos(a * D2R) * 2.75, 0, Math.sin(a * D2R) * 2.75); W.g.add(g); }
   const hp = (r: number, a: number, y = 0) => new V3(Math.cos(a * D2R) * r, y, Math.sin(a * D2R) * r);
   const hubPut = (o: THREE.Object3D, r: number, a: number, face: 'in' | 'out' = 'in') => { o.position.copy(hp(r, a)); o.rotation.y = (face === 'in' ? 270 - a : 90 - a) * D2R; W.g.add(o); return o; };
+  await breathe();
   // pit garage and driver boards
   { const g = G(); B(2, 0.8, 0.7, 0xe7e1cf, 0, 0, 0, g); for (let i = 0; i < 3; i++) { B(0.56, 0.6, 0.03, 0x2b333d, -0.64 + i * 0.64, 0, 0.36, g); for (let j = 1; j < 4; j++) B(0.56, 0.015, 0.035, 0x4a5257, -0.64 + i * 0.64, j * 0.15, 0.36, g); } B(2.1, 0.1, 0.85, 0x4f7fc4, 0, 0.8, 0, g); const s = sign('Pit Lane', 0.9, 0.24, { size: 70, fg: '#ffffff', bg: '#3f6fb8', pw: 420 }, g); s.position.set(0, 0.92, 0.3); for (const x of [-0.85, 0.85]) for (let j = 0; j < 3; j++) { const t = To(0.09, 0.045, 0x1d2226, g, 6, 14); t.rotation.x = Math.PI / 2; t.position.set(x, 0.05 + j * 0.09, 0.5); } hubPut(g, 2.55, 90); }
   sports.f1.drivers.forEach((d, i) => { const s = sign([d.name, `${d.number}`], 0.8, 0.34, { size: 62, fg: '#1d3a5a', sub: '#c4564a', pw: 460, post: 0.35 }, null); hubPut(s, 1.95, 63 + i * 27); });
+  await breathe();
   // snooker lounge
   let cueBall: THREE.Mesh;
   {
@@ -66,6 +71,7 @@ export default function build(k: Kit): WorldDef {
     const s = sign([sports.others[0]!.name], 0.9, 0.24, { size: 72, fg: '#ffffff', bg: '#1d3b2a', pw: 420 }, g); s.position.set(0, 1.14, 0.2);
     hubPut(g, 2.3, 200);
   }
+  await breathe();
   // pool table
   const pool: { o: THREE.Mesh; home: V3; dir: V3 }[] = [];
   let poolCue: THREE.Mesh;
@@ -78,6 +84,7 @@ export default function build(k: Kit): WorldDef {
     const s = sign([sports.others[1]!.name], 0.5, 0.18, { size: 80, fg: '#ffffff', bg: '#1f3b5a', pw: 260, post: 0.55 }, g); s.position.set(0, 0, -0.42);
     hubPut(g, 2.2, 262);
   }
+  await breathe();
   // bowling lane
   const pins: THREE.Group[] = [];
   let bowl: THREE.Mesh;
@@ -89,6 +96,7 @@ export default function build(k: Kit): WorldDef {
     const s = sign([sports.others[2]!.name], 0.8, 0.22, { size: 72, fg: '#ffffff', bg: '#3a1d4a', pw: 400 }, g); s.position.set(0, 0.5, -0.98);
     hubPut(g, 2, 326);
   }
+  await breathe();
   // the hover-racer
   const car = dyn(G());
   {
@@ -133,7 +141,7 @@ export default function build(k: Kit): WorldDef {
   });
   const go = (r0: number, a0: number, r1: number, a1: number, f: V3) => () => { hero.place(HP(r0, a0)); hero.go(walk(r1, a0, a1), () => { hero.face = f; }); };
   const phases: Phase[] = [
-    { space: true, at: [20, -60], dist: 2.6, sr: `Ring World: a hover-racer laps the inside of a giant ring. ${sports.f1.line}`, on: () => hero.place(HP(1.2, 60), hp(2, 90)) },
+    { space: true, at: [20, -60], dist: 2.6, sr: `Ring World: a hover-racer laps the inside of a giant ring. ${sports.f1.line}`, on: () => hero.place(HP(1, 20), hp(1, 35)) },
     { who: carWalker, cam: { back: 1.25, up: 0.5, ahead: 1.6, lookUp: 0.22, side: 0, tall: 1.2 }, sr: 'Riding along behind the hover-racer, up the wall and over the top.' },
     { who: hero, cam: { up: 0.85, back: 1.6, tall: 1.9 }, sr: `The pit lane boards, favourite drivers: ${sports.f1.drivers.map((d) => `${d.name}, number ${d.number}`).join('; ')}.`, on: go(1, 20, 0.95, 90, hp(2, 90)) },
     { who: hero, sr: `${sports.others[0]!.name}: ${sports.others[0]!.line}`, on: go(0.95, 90, 1.15, 200, hp(2.4, 200)) },

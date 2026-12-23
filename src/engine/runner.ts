@@ -56,28 +56,54 @@ export class WorldRun {
     }
   }
 
-  constructor(engine: Engine, k: Kit, def: WorldDef) {
+  /** Merge the world's static geometry a little at a time, then make it runnable. */
+  static async make(engine: Engine, k: Kit, def: WorldDef): Promise<WorldRun> {
+    for (const W of def.bake || [def.main]) await k.bake(W);
+    return new WorldRun(engine, k, def);
+  }
+
+  private constructor(engine: Engine, k: Kit, def: WorldDef) {
     this.engine = engine;
     this.k = k;
     this.def = def;
     this.rig = new CamRig(engine.camera);
     k.scene.fog = this.fog;
     k.scene.background = this.bg;
-    for (const W of def.bake || [def.main]) k.bake(W);
     k.scene.updateMatrixWorld(true);
     k.scene.traverse((o) => { if ('textRenderInfo' in o || o.userData.lettering) this.texts.push(o); });
   }
 
   get n(): number { return this.def.phases.length; }
 
-  go(i: number): void {
-    if (i < 0 || i >= this.n) return;
+  /**
+   * Go to phase i. Little-me never jumps to its start: from the phase before
+   * he walks on (hurrying when tapped early). When that is too far, or going
+   * back, the returned function puts him there: call it while the screen is
+   * covered. Null = nothing to hide.
+   */
+  go(i: number): (() => void) | null {
+    if (i < 0 || i >= this.n) return null;
+    const first = !this.cur, back = i < this.i, L = this.k.walkers;
     this.i = i;
     this.cur = this.def.phases[i]!;
     this.rig.begin();
-    if (!this.cur.space && !this.cur.who) this.cur.who = this.k.walkers[0];
+    if (!this.cur.space && !this.cur.who) this.cur.who = L[0];
+    for (const w of L) w.held = w.hero;
     this.cur.on?.();
+    let late = false;
+    for (const w of L) {
+      w.held = false;
+      const gap = w.gap();
+      if (gap < 0) continue;
+      if (first || !w.p.visible) w.settle(true);
+      else if (gap <= (back ? 0.3 : WALK_ON) * (w.p.scale.x / 0.5)) w.settle(false);
+      else late = true;
+    }
+    return late ? () => { for (const w of L) w.settle(true); this.update(1 / 60, true); this.snap(); } : null;
   }
+
+  /** The person being followed is still on the way. */
+  get busy(): boolean { return !!this.cur?.who?.busy; }
 
   /** Put the camera straight onto the current phase's shot. */
   snap(): void { this.goal(); this.rig.snap(); }
@@ -91,12 +117,17 @@ export class WorldRun {
     this.time += dt;
     const k = this.k, t = this.time;
     for (const f of k.upd) f(dt, t);
+    const who = this.cur?.who;
+    if (who) tv4.copy(who.p.position);
     for (const w of k.walkers) w.update(dt);
     avoidPass(k.walkers, dt);
+    // when he hurries, the camera is carried along so he never runs out of the shot
+    if (who && who.boost > 1) this.rig.carry(tv4.subVectors(who.p.position, tv4).applyQuaternion(who.W.g.getWorldQuaternion(tq)).multiplyScalar(1 - 1 / who.boost));
     for (const f of k.late) f(dt);
     if (!this.cur) return;
     const W = this.goal();
     this.rig.step(dt, reducedMotion ? 0.01 : this.cur.space ? 2.4 : 3.2);
+    this.rig.keep(this.cur.space || !who ? null : who.p.localToWorld(tv.set(0, 0.6, 0)), reducedMotion ? 1 : dt);
     const cam = this.engine.camera;
     const ctr = W.g.getWorldPosition(tv), alt = cam.position.distanceTo(ctr) - W.r;
     const sk = clamp((W.r * 1.1 - alt) / (W.r * 0.8), 0, 1) * (W.noSky ? 0 : 1);
@@ -111,4 +142,6 @@ export class WorldRun {
 
   render(): void { this.engine.render(this.k.scene, this.k.reg); }
 }
-const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3();
+const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3(), tv4 = new THREE.Vector3(), tq = new THREE.Quaternion();
+/** how far little-me will walk to catch up with the next phase (world units, adult size) */
+const WALK_ON = 4.5;

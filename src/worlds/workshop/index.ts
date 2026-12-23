@@ -11,6 +11,7 @@ import { V3, mat, type Kit } from '../../engine/kit.ts';
 import type { WorldDef } from '../../engine/runner.ts';
 import { P, walkerP, type PP } from '../../engine/walkers.ts';
 import { dog, me, neighbour, npcP } from '../common.ts';
+import { breathe } from '../../engine/breathe.ts';
 
 interface Isle { x: number; y: number; z: number; r: number }
 const by = (id: string): Project => projects.find((p) => p.id === id)!;
@@ -30,7 +31,7 @@ function projectSign(k: Kit, p: Project, w: number): THREE.Group {
   return g;
 }
 
-export default function build(k: Kit): WorldDef {
+export default async function build(k: Kit): Promise<WorldDef> {
   k.setSeed(21);
   const { B, Cy, Sp, G, rnd, pick, sign, tree, dyn, nocol } = k;
   const W = k.pathWorld(8);
@@ -45,6 +46,7 @@ export default function build(k: Kit): WorldDef {
     const g = k.floatRock(s.r, 2 + s.r, pick([0x8a7f74, 0x7d7468, 0x968a7c]), 0x7fb069); g.position.set(s.x, s.y, s.z); W.g.add(g); nocol(g);
     const path = new THREE.Mesh(new THREE.CircleGeometry(s.r * 0.62, 24), mat(0xd8d3c3)); path.receiveShadow = true; path.rotation.x = -Math.PI / 2; path.position.set(s.x, s.y + 0.012, s.z); W.g.add(path);
   }
+  await breathe();
   // rope bridges
   const bridge = (a: Isle, b: Isle): PP[] => {
     const A = v(a), Z = v(b), d = Z.clone().sub(A); d.y = 0;
@@ -79,6 +81,7 @@ export default function build(k: Kit): WorldDef {
   };
   greens(I.hub, [I.helio, I.market]); greens(I.helio, [I.hub, I.ecom]); greens(I.ecom, [I.helio, I.schema]); greens(I.schema, [I.ecom, I.cherry]);
 
+  await breathe();
   // hub: signpost
   {
     const g = nocol(G());
@@ -90,6 +93,7 @@ export default function build(k: Kit): WorldDef {
     g.position.set(0.3, 0, 0.3); W.g.add(g);
     const d = dog(k); d.position.set(-0.8, 0, 0.9); d.rotation.y = 0.8; W.g.add(d);
   }
+  await breathe();
   // Heliosphere: an observatory with a mini star system over its dome
   const mini: { o: THREE.Mesh; r: number; a: number; s: number }[] = [];
   {
@@ -102,6 +106,7 @@ export default function build(k: Kit): WorldDef {
     const sg = projectSign(k, helio, 1.35); sg.position.set(-0.95, 0, 1.15); sg.rotation.y = 0.35; g.add(sg);
     stage(g, I.helio, I.hub);
   }
+  await breathe();
   // EcomSphere: a shop with floating products
   const prods: { o: THREE.Mesh; y: number }[] = [];
   {
@@ -110,6 +115,7 @@ export default function build(k: Kit): WorldDef {
     const sg = projectSign(k, ecom, 1.35); sg.position.set(-0.95, 0, 1.05); sg.rotation.y = 0.35; g.add(sg);
     stage(g, I.ecom, I.helio);
   }
+  await breathe();
   // DesignSchema: blueprint office and a drawing board
   {
     const g = k.building({ w: 1.3, d: 1, floors: 2, col: 0x8fb0c4 });
@@ -125,16 +131,18 @@ export default function build(k: Kit): WorldDef {
     const sg = projectSign(k, schema, 1.35); sg.position.set(-0.8, 0, 1.1); sg.rotation.y = 0.3; g.add(sg);
     stage(g, I.schema, I.ecom);
   }
-  // Cherry Fields Explorer: a blossom grove with a jumping explorer
-  const jumper = neighbour(k, { top: 0xd99a92, s: 0.38 });
+  await breathe();
+  // Cherry Fields Explorer: a blossom grove with an explorer strolling round it
+  const explorer = neighbour(k, { top: 0xd99a92, s: 0.38 });
   {
     const g = G();
     for (const [x, z, s] of [[-1, -0.7, 1], [-0.3, -1.2, 1.15], [0.6, -1, 0.9], [1.2, -0.4, 1.1], [-1.4, 0.1, 0.8], [1.4, 0.5, 0.85]] as const) { const t = nocol(tree('blossom', s)); t.position.set(x, 0, z); g.add(t); }
     for (let i = 0; i < 22; i++) { const pt = Sp(0.04, 0xf7cadb, (rnd() - 0.5) * 2.8, 0.02, (rnd() - 0.5) * 2.4, g, 0); pt.scale.y = 0.3; }
-    jumper.position.set(0.25, 0, 0); g.add(jumper);
+    explorer.userData.dyn = true; g.add(explorer);
     const sg = projectSign(k, cherry, 1.35); sg.position.set(-0.85, 0, 0.75); sg.rotation.y = 0.35; g.add(sg);
     stage(g, I.cherry, I.schema, 0.35);
   }
+  await breathe();
   // Market island: a stall for every smaller project
   {
     const m = I.market, free: number[] = [];
@@ -161,18 +169,28 @@ export default function build(k: Kit): WorldDef {
   k.onUpdate((dt, t) => {
     for (const p of mini) { p.a += dt * p.s; p.o.position.set(Math.cos(p.a) * p.r, 0, Math.sin(p.a) * p.r); }
     prods.forEach((p, i) => { p.o.rotation.y = t + i; p.o.position.y = p.y + Math.sin(t * 2 + i) * 0.05; });
-    animPerson(jumper, dt, true);
-    jumper.position.y = Math.abs(Math.sin(t * 3)) * 0.35; jumper.rotation.y = t * 0.8;
+    animPerson(explorer, dt, true, 0.6);
+    const a = t * 0.75;
+    explorer.position.set(0.3 + Math.cos(a) * 0.42, 0, -0.15 - Math.sin(a) * 0.42); explorer.rotation.y = a + Math.PI;
   });
   const toward = (s: Isle, t: Isle, d: number) => { const dir = v(t).sub(v(s)); dir.y = 0; dir.normalize(); return onI(s, dir.x * d, dir.z * d); };
-  const visit = (from: Isle, to: Isle, route: PP[], d = 1.25) => () => { hero.place(toward(from, to, 1.4)); hero.go([...route, toward(to, from, d)], () => { hero.face = v(to); }); };
+  /** From where he stood on `from`, round its rim past the exhibit, over the bridge to `to`. */
+  const visit = (from: Isle, to: Isle, route: PP[], prev: Isle | null, d = 1.25) => () => {
+    const rim: PP[] = [];
+    if (prev) {
+      const ang = (o: Isle) => Math.atan2(o.z - from.z, o.x - from.x), a0 = ang(prev), da = ((ang(to) - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      for (let i = 1; i <= 8; i++) rim.push(onI(from, Math.cos(a0 + (da * i) / 8) * from.r * 0.9, Math.sin(a0 + (da * i) / 8) * from.r * 0.9));
+    }
+    hero.place(prev ? toward(from, prev, 1.25) : onI(from), prev ? null : v(to));
+    hero.go([...rim, ...route, toward(to, from, d)], () => { hero.face = v(to); });
+  };
   const phases: Phase[] = [
     { space: true, at: [30, 20], dist: 3, sr: `Workshop Archipelago: floating islands joined by rope bridges. Every island is a project: ${[helio, ecom, schema, cherry].map((p) => p.title).join(', ')}, and a market of ${small.length} smaller ones.`, on: () => hero.place(onI(I.hub), v(I.helio)) },
-    { who: hero, cam: { tall: 1.7 }, sr: spoken(helio), on: visit(I.hub, I.helio, R.helio) },
-    { who: hero, cam: { tall: 1.7 }, sr: spoken(ecom), on: visit(I.helio, I.ecom, R.ecom) },
-    { who: hero, cam: { tall: 1.7 }, sr: spoken(schema), on: visit(I.ecom, I.schema, R.schema) },
-    { who: hero, cam: { tall: 1.7 }, sr: spoken(cherry), on: visit(I.schema, I.cherry, R.cherry) },
-    { who: hero, cam: { up: 0.95, back: 1.9 }, sr: `The market: ${small.map((p) => `${p.title}, ${p.tagline.toLowerCase()}`).join('; ')}.`, on: visit(I.cherry, I.market, R.market, 0.9) },
+    { who: hero, cam: { tall: 1.7, up: 1.05, lookUp: 0.75 }, sr: spoken(helio), on: visit(I.hub, I.helio, R.helio, null) },
+    { who: hero, cam: { tall: 1.7, up: 1.05, lookUp: 0.75 }, sr: spoken(ecom), on: visit(I.helio, I.ecom, R.ecom, I.hub) },
+    { who: hero, cam: { tall: 1.7, up: 1.05, lookUp: 0.75 }, sr: spoken(schema), on: visit(I.ecom, I.schema, R.schema, I.helio) },
+    { who: hero, cam: { tall: 1.7, up: 1.05, lookUp: 0.75 }, sr: spoken(cherry), on: visit(I.schema, I.cherry, R.cherry, I.ecom) },
+    { who: hero, cam: { up: 0.95, back: 1.9 }, sr: `The market: ${small.map((p) => `${p.title}, ${p.tagline.toLowerCase()}`).join('; ')}.`, on: visit(I.cherry, I.market, R.market, I.schema, 0.9) },
   ];
   return { main: W, phases };
 }

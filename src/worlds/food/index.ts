@@ -11,8 +11,9 @@ import { D2R, V3, mat, toonMat, type Kit } from '../../engine/kit.ts';
 import type { WorldDef } from '../../engine/runner.ts';
 import { P, walkerP } from '../../engine/walkers.ts';
 import { me, npcP } from '../common.ts';
+import { breathe } from '../../engine/breathe.ts';
 
-export default function build(k: Kit): WorldDef {
+export default async function build(k: Kit): Promise<WorldDef> {
   k.setSeed(61);
   const { B, Cy, Sp, To, G, sign, dyn } = k;
   const W = k.pathWorld(8.5), STEEL = 0xc9ccd4, RIM = 0xdfe2e8;
@@ -73,12 +74,14 @@ export default function build(k: Kit): WorldDef {
     for (let i = 0; i < 10; i++) { const a = i * 0.628; Sp(0.055, 0xc4564a, Math.cos(a) * 0.58, 0.33, Math.sin(a) * 0.58, t, 0); Sp(0.05, 0xfff6e6, Math.cos(a + 0.3) * 0.42, 0.6, Math.sin(a + 0.3) * 0.42, t, 0); }
     for (let i = 0; i < 3; i++) { const a = i * 2.1; Cy(0.02, 0.02, 0.18, 0xffffff, Math.cos(a) * 0.15, 0.84, Math.sin(a) * 0.15, t, 6); Sp(0.04, LAMPM, Math.cos(a) * 0.15, 1.06, Math.sin(a) * 0.15, t, 1).scale.y = 1.6; }
   });
+  await breathe();
   // on the rim: rotis, rice, papad, chaas, pickle
   { const g = G(); for (let i = 0; i < 6; i++) Cy(0.62, 0.62, 0.04, i % 2 ? 0xe3b97a : 0xd9a968, (i % 2) * 0.05, i * 0.045, 0, g, 20); at(g, 6.95, 22.5); }
   { const g = G(), r = Sp(0.9, 0xf7f5ef, 0, 0, 0, g, 3); r.scale.y = 0.55; for (let i = 0; i < 14; i++) B(0.1, 0.03, 0.03, 0xe7dfc8, Math.cos(i * 2.4) * 0.6, 0.3 + (i % 3) * 0.06, Math.sin(i * 2.4) * 0.6, g).rotation.y = i; at(g, 6.95, 112.5); }
   { const g = G(); for (let i = 0; i < 3; i++) { const p = Cy(0.7, 0.7, 0.03, 0xe8c98a, i * 0.1, 0.02 + i * 0.05, i * 0.06, g, 18); p.rotation.z = i * 0.06; } at(g, 6.95, 202.5); }
   { const g = G(); Cy(0.3, 0.24, 0.6, RIM, 0, 0, 0, g, 16); Cy(0.27, 0.27, 0.03, 0xf7f5ef, 0, 0.58, 0, g, 16); Sp(0.05, 0x4f9a55, 0.05, 0.62, 0, g, 0); at(g, 6.95, 292.5); }
   for (const a of [67.5, 157.5, 247.5, 337.5]) { const g = G(); Cy(0.3, 0.24, 0.2, RIM, 0, 0, 0, g, 14); Cy(0.27, 0.27, 0.02, [0xc4564a, 0x6fa83a, 0xe08a2a, 0x8a3a1a][(a / 90) | 0]!, 0, 0.18, 0, g, 14); at(g, 6.9, a); }
+  await breathe();
   // the waffle, and the favourite on top of it
   const heart = dyn(G());
   {

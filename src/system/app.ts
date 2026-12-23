@@ -12,6 +12,7 @@
  * the big one's opening shot, and a short dip hides the swap.
  */
 import * as THREE from 'three';
+import { breathe } from '../engine/breathe.ts';
 import { Engine, env, type Tod } from '../engine/core.ts';
 import { Input } from '../engine/input.ts';
 import { Kit, unit } from '../engine/kit.ts';
@@ -24,6 +25,7 @@ import { Corner } from '../ui/corner.ts';
 import { Dots, TapHint } from '../ui/dots.ts';
 import { Loader } from '../ui/loader.ts';
 import { Mirror } from '../ui/mirror.ts';
+import { Wait } from '../ui/wait.ts';
 import { prefs, SPEEDS, SPEED_FACTOR } from '../utils/prefs.ts';
 import { detectTier, qualityFor, rememberTier, type Tier } from '../utils/quality.ts';
 import { STREET, WORLDS, type WorldEntry } from '../worlds/index.ts';
@@ -38,8 +40,6 @@ const STAR_SR = [
   `The plates open and show a monogram: VA, for ${profile.name}.`,
   `The core lights the orbit of each world in turn: ${WORLDS.map((w) => w.name).join(', ')}.`,
 ];
-const OPEN_DIR = unit(6, -15);
-const OPEN_DIST = 3.1;
 const AUTO_STEP = 7;
 
 type Loc = { at: 'overview' } | { at: 'star'; i: number } | { at: 'fly'; to: number; phase: number } | { at: 'world'; i: number };
@@ -85,6 +85,8 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   let disposed = false;
   let started = false;
   const building = new Map<string, Promise<WorldRun>>();
+  /** how far each world being prepared has got, 0..1 */
+  const ready = new Map<string, number>();
 
   const corner = new Corner(root, {
     onBack: () => home(),
@@ -102,6 +104,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   applyTheme();
   const dots = new Dots(root);
   const hint = new TapHint(root);
+  const wait = new Wait(root);
   const mirror = new Mirror(root, WORLDS, { onOpen: (i) => { stopStory(); void flyWorld(i); }, onBack: () => home() });
 
   // ---------- transitions ----------
@@ -109,7 +112,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   /** Dip to space, run `mid` while the screen is covered, come back. */
   function cut(mid: () => void): void {
     if (dip?.mid) dip.mid();
-    dip = { t: 0, mid };
+    dip = { t: engine.fade * IN, mid };
   }
   const IN = 0.28, OUT = 0.5;
   function stepDip(dt: number): void {
@@ -121,18 +124,29 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   }
 
   // ---------- worlds ----------
+  /** The view a world opens with: the ship arrives on it, and leaving starts from it. */
+  const opening = (e: WorldEntry): [THREE.Vector3, number] => [unit(e.open[0], e.open[1]), e.open[2] * (engine.camera.aspect < 0.8 ? 1.25 : 1)];
   function build(e: WorldEntry): Promise<WorldRun> {
     let p = building.get(e.id);
     if (!p) {
       p = (async () => {
-        const [mod] = await Promise.all([e.load(), loadLittleMe(base), loadGujarati()]);
+        const at = (f: number) => { ready.set(e.id, f); };
+        at(0.05);
+        const [mod] = await Promise.all([e.load(), loadLittleMe(base, (f) => at(0.05 + f * 0.2)), loadGujarati()]);
+        at(0.25);
+        await breathe(true);
         const k = new Kit(base, reduced);
         k.actions.home = () => home();
         const def = await mod.default(k);
+        at(0.45);
         await textsReady(k.scene, 3000);
-        return new WorldRun(engine, k, def);
+        at(0.55);
+        const r = await WorldRun.make(engine, k, def);
+        at(0.65);
+        await engine.warm(k.scene, k.reg, (f) => at(0.65 + f * 0.35));
+        return r;
       })();
-      p.catch(() => building.delete(e.id));
+      p.catch(() => { building.delete(e.id); });
       building.set(e.id, p);
     }
     return p;
@@ -140,6 +154,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   function drop(e: WorldEntry): void {
     const p = building.get(e.id);
     building.delete(e.id);
+    ready.delete(e.id);
     void p?.then((r) => r.k.dispose()).catch(() => undefined);
   }
 
@@ -153,7 +168,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     sync();
     audio.whoosh();
     const pending = build(e);
-    const arrived = direct ? Promise.resolve() : new Promise<void>((res) => sys.flyTo(i, OPEN_DIR, OPEN_DIST, res));
+    const arrived = direct ? Promise.resolve() : new Promise<void>((res) => sys.flyTo(i, ...opening(e), res));
     try {
       const [r] = await Promise.all([pending, arrived]);
       if (disposed || loc !== token) return;
@@ -173,6 +188,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     mirror.setLinks(r.k.picks.map((o) => o.userData.tap as { label: string; href?: string; act?: () => void }));
     autoT = 0;
     audio.setWorld(e.id);
+    wait.set(null);
     sync();
     const next = WORLDS[i + 1];
     if (story && next) void next.load();
@@ -182,7 +198,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     if (!run) return;
     const { entry, idx } = run;
     run = null;
-    if (idx >= 0) sys.frameWorld(idx, OPEN_DIR, OPEN_DIST);
+    if (idx >= 0) sys.frameWorld(idx, ...opening(entry));
     drop(entry);
     audio.setWorld(null);
     mirror.setLinks([]);
@@ -207,9 +223,15 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   function stopStory(): void { story = false; setAuto(false); sync(); }
   function setAuto(on: boolean): void { auto = on; autoT = 0; dots.setAuto(on); }
 
+  /** Another phase of this world; a short dip hides it when little-me has to be somewhere else. */
+  function goPhase(i: number): void {
+    const place = run!.r.go(i);
+    if (place) { if (reduced) place(); else cut(place); }
+    sync();
+  }
   function next(): void {
     autoT = 0;
-    if (dip) return;
+    if (dip?.mid) return;
     if (loc.at === 'fly') { sys.finishFlight(); return; }
     if (loc.at === 'overview') { goStar(0); return; }
     if (loc.at === 'star') {
@@ -218,17 +240,17 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
       return;
     }
     const r = run!.r;
-    if (r.i < r.n - 1) { r.go(r.i + 1); sync(); return; }
+    if (r.i < r.n - 1) { goPhase(r.i + 1); return; }
     const to = run!.idx + 1;
     if (story && run!.idx >= 0 && to < WORLDS.length) cut(() => { void flyWorld(to); });
     else home();
   }
   function prev(): void {
     autoT = 0;
-    if (dip || loc.at === 'overview' || loc.at === 'fly') return;
+    if (dip?.mid || loc.at === 'overview' || loc.at === 'fly') return;
     if (loc.at === 'star') { if (loc.i > 0) goStar(loc.i - 1); else home(); return; }
     const r = run!.r;
-    if (r.i > 0) { r.go(r.i - 1); sync(); } else home();
+    if (r.i > 0) goPhase(r.i - 1); else home();
   }
 
   /** Dots, icons, mirror and hash follow the location. */
@@ -257,7 +279,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     if (m[1] === 'street') { void build(STREET).then((r) => cut(() => enter(STREET, -1, r, n))); return true; }
     const i = WORLDS.findIndex((w) => w.id === m[1]);
     if (i < 0) return false;
-    if (run && run.idx === i) { run.r.go(Math.min(n, run.r.n - 1)); sync(); } else void flyWorld(i, n, true);
+    if (run && run.idx === i) { goPhase(Math.min(n, run.r.n - 1)); } else void flyWorld(i, n, true);
     return true;
   }
 
@@ -340,10 +362,11 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
       engine.lightFor(sys.focus, 4);
       (engine.stars.material as THREE.PointsMaterial).opacity = 1;
     }
-    if (auto && !dip && loc.at !== 'fly') { autoT += dt; if (autoT > AUTO_STEP) next(); }
+    if (auto && !dip && loc.at !== 'fly') { autoT += dt; if (run?.r.busy) autoT = Math.min(autoT, AUTO_STEP - 2.5); if (autoT > AUTO_STEP) next(); }
   }
   function draw(): void {
     if (run) run.r.render(); else engine.render(sys.k.scene, sys.k.reg);
+    wait.set(loc.at === 'fly' ? ready.get(WORLDS[loc.to]!.id) ?? 0 : null);
     const showHint = started && !prefs.hinted() && loc.at === 'overview';
     hint.place(engine.width / 2, engine.height / 2, showHint);
     if (dbg) dbg.textContent = `${fps.toFixed(0)} fps  ${tier}  dpr ${engine.dpr}\ncalls ${engine.calls}  tris ${engine.tris}\n${JSON.stringify(where())}\ncam ${engine.camera.position.toArray().map((x) => x.toFixed(1)).join(' ')}`;
@@ -396,7 +419,11 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     const h = w ? `#${w}/${Number(params.get('phase') ?? 0) + 1}` : location.hash;
     if (!h || !openHash(h)) sync();
     // the character and first world stream in while the star plays
-    setTimeout(() => { void loadLittleMe(base).catch(() => undefined); void WORLDS[0]!.load(); }, 1200);
+    setTimeout(async () => {
+      await loadLittleMe(base).catch(() => undefined);
+      // then the other worlds' (small) code, one by one, so a tap has less to wait for
+      for (const w of WORLDS) { if (disposed) return; await w.load().catch(() => undefined); }
+    }, 1200);
   };
   raf = requestAnimationFrame((n) => { last = n; frame(n); });
 
@@ -406,6 +433,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
       open: openHash,
       pause: (p: boolean) => { paused = p; manual = true; },
       tod: (t: Tod) => { env.tod = t; engine.stepTod(0, run?.r.k.reg ?? null, true); },
+      sim1: step,
       sim: (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); draw(); return { calls: engine.calls, tris: engine.tris }; },
       run: () => run?.r, engine, sys,
     };
@@ -418,7 +446,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
       removeEventListener('keydown', onKey);
       removeEventListener('hashchange', onHash);
       removeEventListener('resize', onResize);
-      input.dispose(); audio.dispose(); mirror.dispose(); dots.dispose(); hint.dispose(); corner.dispose();
+      input.dispose(); audio.dispose(); mirror.dispose(); dots.dispose(); hint.dispose(); wait.dispose(); corner.dispose();
       for (const p of building.values()) void p.then((r) => r.k.dispose()).catch(() => undefined);
       sys.dispose();
       engine.dispose();

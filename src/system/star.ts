@@ -13,15 +13,18 @@ import * as THREE from 'three';
 import { Kit, V3, mat, sm, toonMat } from '../engine/kit.ts';
 import { env } from '../engine/core.ts';
 import { text } from '../engine/text.ts';
+import { buildMini, fuse, hasMini } from './minis.ts';
 
-export interface WorldInfo { id: string; name: string; r: number; col: [number, number, number]; feature?: 'moon' | 'ring' | 'cube' | 'tower' | 'cabinet' | 'plate' | 'tail' }
+export interface WorldInfo { id: string; name: string; r: number; col: [number, number, number]; feature?: 'moon' | 'cube' | 'tower'; /** its opening shot, so the flight ends on the same view: lat, lon, distance in radii */ open: [number, number, number] }
 
 export const CORE_R = 4;
+/** Between orbits. Small enough that the ninth world stays in the overview's frame. */
+const ORBIT_GAP = 3;
 type Shot = 'core' | 'open' | 'beams' | 'overview';
 const SHOTS: Record<Shot, [number, number, number]> = { core: [0, 5, 24], open: [0, 2, 14], beams: [0, 50, 64], overview: [0, 46, 66] };
 
 interface Proxy {
-  info: WorldInfo; g: THREE.Group; line: THREE.Line; beam: THREE.Mesh; orbitR: number; a: number; on: number; sw: number; rad: number;
+  info: WorldInfo; g: THREE.Group; line: THREE.Line; beam: THREE.Mesh; orbitR: number; a: number; on: number; sw: number; rad: number; tick?: (t: number) => void; fine: THREE.Object3D[];
 }
 interface Flight { t: number; T: number; from: V3; target: number; onArrive: () => void; ctrl: V3; camFrom: V3; lookFrom: V3; blend: number }
 
@@ -53,6 +56,11 @@ export class StarSystem {
   private t = 0;
   /** extra framing around a proxy while handing off to/from its world */
   private hold: { i: number; dist: number; dir: V3 } | null = null;
+  /** seconds the ship has been circling, waiting for a world (-1 = not waiting) */
+  private landT = -1;
+  /** the planet turns to face you as you arrive */
+  private turn = { from: 0, to: 0 };
+  private readonly landFrom = new V3();
 
   constructor(base: string, cam: THREE.PerspectiveCamera, worlds: WorldInfo[], reducedMotion: boolean) {
     this.cam = cam;
@@ -119,7 +127,7 @@ export class StarSystem {
   }
 
   private addProxy(info: WorldInfo, i: number): void {
-    const k = this.k, R = 13.5 + i * 5.2;
+    const k = this.k, R = 13.5 + i * ORBIT_GAP;
     const pts: V3[] = [];
     for (let j = 0; j <= 160; j++) { const a = (j / 160) * Math.PI * 2; pts.push(new V3(Math.cos(a) * R, 0, Math.sin(a) * R)); }
     const lm = new THREE.LineBasicMaterial({ color: env.accent.clone(), transparent: true, opacity: 0 });
@@ -130,19 +138,12 @@ export class StarSystem {
     const g = new THREE.Group();
     const [c0, c1, c2] = info.col;
     const r = info.r * 1.5;
-    if (info.feature === 'cube') {
+    const mini = hasMini(info.id) ? buildMini(k, info.id, r, g) : null;
+    if (mini) {
+      // the outer worlds come as models of the real place
+    } else if (info.feature === 'cube') {
       k.B(r * 1.5, r * 1.5, r * 1.5, c0, 0, -r * 0.75, 0, g);
       for (let j = 0; j < 10; j++) k.B(0.18, 0.12 + k.rnd() * 0.3, 0.18, j % 2 ? c1 : c2, (k.rnd() - 0.5) * r * 1.2, r * 0.75, (k.rnd() - 0.5) * r * 1.2, g);
-    } else if (info.feature === 'ring') {
-      const t = k.To(r * 1.05, r * 0.22, c0, g, 8, 28); t.rotation.x = Math.PI / 2.6;
-      k.Cy(r * 0.3, r * 0.3, r * 0.3, c1, 0, -r * 0.15, 0, g, 12);
-    } else if (info.feature === 'plate') {
-      k.Cy(r * 1.2, r * 1.2, r * 0.14, c0, 0, 0, 0, g, 28);
-      for (let j = 0; j < 7; j++) { const a = (j / 7) * Math.PI * 2; k.Cy(r * 0.22, r * 0.2, r * 0.2, j % 2 ? c1 : c2, Math.cos(a) * r * 0.8, r * 0.14, Math.sin(a) * r * 0.8, g, 12); }
-      k.Cy(r * 0.3, r * 0.3, r * 0.12, 0xc98f4a, 0, r * 0.14, 0, g, 12);
-    } else if (info.feature === 'cabinet') {
-      const b = k.B(r * 1.2, r * 1.7, r * 0.9, c0, 0, -r * 0.85, 0, g); b.castShadow = true;
-      k.B(r * 0.95, r * 0.7, r * 0.05, c1, 0, 0, r * 0.46, g); k.B(r * 1.25, r * 0.18, r * 0.5, c2, 0, -r * 0.35, r * 0.35, g);
     } else if (info.feature === 'tower') {
       for (let j = 0; j < 3; j++) { k.Cy(r * (0.95 - j * 0.25), r * (1 - j * 0.25), r * 0.45, j % 2 ? c1 : c0, 0, -r * 0.9 + j * r * 0.55, 0, g, 9); }
       k.B(r * 0.18, r * 0.6, r * 0.18, c2, 0, r * 0.65, 0, g);
@@ -159,18 +160,15 @@ export class StarSystem {
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       g.add(new THREE.Mesh(geo, toonMat({ vertexColors: true })));
       for (let j = 0; j < 14; j++) { const n = new V3(k.rnd() - 0.5, k.rnd() - 0.5, k.rnd() - 0.5).normalize(); const b = k.B(0.09, 0.08 + k.rnd() * 0.16, 0.09, j % 3 ? c2 : 0xffc66e, 0, 0, 0, g); b.position.copy(n).multiplyScalar(r); b.quaternion.setFromUnitVectors(new V3(0, 1, 0), n); }
-      if (info.feature === 'tail') {
-        const tl = new THREE.Mesh(new THREE.ConeGeometry(r * 0.8, r * 3.4, 10, 1, true), this.accM({ transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
-        tl.rotation.z = Math.PI / 2; tl.position.x = r * 2.1; k.nopass(tl); g.add(tl);
-      }
     }
     if (info.feature === 'moon') { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.32, 1), mat(0xa8aab4)); m.position.set(r * 1.7, r * 0.4, 0); m.name = 'moon'; g.add(m); }
+    if (!mini) fuse(g);
     g.traverse((o) => { o.castShadow = false; });
     k.scene.add(g);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6), this.accM({ transparent: true, opacity: 0 }));
     k.nopass(beam);
     k.scene.add(beam);
-    this.proxies.push({ info, g, line, beam, orbitR: R, a: i * 0.9 + 0.4, on: 0, sw: 0, rad: r });
+    this.proxies.push({ info, g, line, beam, orbitR: R, a: i * 0.9 + 0.4, on: 0, sw: 0, rad: r, tick: mini?.tick, fine: mini?.fine ?? [] });
   }
 
   private buildShip(): void {
@@ -219,6 +217,9 @@ export class StarSystem {
     if (flat.length() < 12) flat.setLength(14 + d * 0.1);
     const ctrl = flat.setY(4 + d * 0.12);
     this.hold = { i, dist: distRatio * p.rad, dir: dir.clone().normalize() };
+    this.landT = -1;
+    const turn = p.g.rotation.y, T2 = Math.PI * 2;
+    this.turn = { from: turn, to: Math.round(turn / T2) * T2 };
     this.flight = { t: 0, T: THREE.MathUtils.clamp(2.6 + d * 0.05, 3.2, 6), from, target: i, onArrive: arrive, ctrl, camFrom: this.cam.position.clone(), lookFrom: this.look.clone(), blend: 0 };
     this.shot = 'overview';
   }
@@ -236,6 +237,8 @@ export class StarSystem {
     const p = this.proxies[i]!;
     this.hold = { i, dist: distRatio * p.rad, dir: dir.clone().normalize() };
     this.flight = null;
+    this.landT = -1;
+    p.g.rotation.y = 0;
     this.ship.position.copy(p.g.position).addScaledVector(this.hold.dir, this.hold.dist * 0.55).add(new V3(0, p.rad * 0.4, 0));
     this.cam.position.copy(p.g.position).addScaledVector(this.hold.dir, this.hold.dist);
     this.look.copy(p.g.position);
@@ -290,9 +293,13 @@ export class StarSystem {
       const bt = this.beamT * 1.4 - i * 0.45;
       const want = this.shot === 'beams' ? Math.min(1, Math.max(0, bt)) : this.beamT >= 50 || this.shot === 'overview' ? 1 : 0;
       p.on += (want - p.on) * (1 - Math.exp(-dt * 5));
-      p.a += (dtO * 0.06 * this.spd) / (1 + i * 0.2);
-      p.g.position.set(Math.cos(p.a) * p.orbitR, 0, Math.sin(p.a) * p.orbitR);
-      p.g.rotation.y += dt * 0.15 * this.spd;
+      // one pace for all (with a slow drift each), so neighbours never meet
+      p.a += dtO * 0.035 * this.spd;
+      const a = p.a + Math.sin(p.a * 1.7 + i * 2) * 0.14;
+      p.g.position.set(Math.cos(a) * p.orbitR, 0, Math.sin(a) * p.orbitR);
+      if (this.hold?.i !== i) p.g.rotation.y += dt * 0.15 * this.spd;
+      if (p.on > 0.01) p.tick?.(t);
+      if (p.fine.length) { const near = this.cam.position.distanceTo(p.g.position) < p.rad * 13; for (const o of p.fine) o.visible = near; }
       p.sw += ((this.hover === i ? 0.22 : 0) - p.sw) * (1 - Math.exp(-dt * 10));
       p.g.scale.setScalar(Math.max(0.001, p.on * (1 + p.sw)));
       (p.line.material as THREE.LineBasicMaterial).opacity = p.on * 0.32;
@@ -312,6 +319,17 @@ export class StarSystem {
   private updateIdle(dt: number, landscape: boolean): void {
     // ship circles the core (or stays by the held world)
     const t = this.t;
+    if (this.hold && this.landT >= 0) {
+      // the world isn't ready yet: circle it
+      const p = this.proxies[this.hold.i]!, o = this.landT;
+      this.landT += dt;
+      const at = (time: number, out: V3) => {
+        const e = sm(Math.min(1, time / 1.6)), a = e * time * 0.9;
+        return out.copy(this.landFrom).multiplyScalar(1 + (p.rad * 1.75 / this.landFrom.length() - 1) * e).applyAxisAngle(UP, a).add(p.g.position);
+      };
+      at(o, this.ship.position);
+      if (o > 0.15) { tq.setFromRotationMatrix(tm.lookAt(at(o + 0.08, tv), this.ship.position, UP)); this.ship.quaternion.slerp(tq, 1 - Math.exp(-dt * 5)); }
+    }
     if (!this.hold) {
       const a = t * 0.5, R = 9.5;
       const tgt = tv.set(Math.cos(a) * R, Math.sin(a * 0.7) * 1.5 + 1, Math.sin(a) * R);
@@ -344,6 +362,7 @@ export class StarSystem {
     const f = this.flight!, p = this.proxies[f.target]!, h = this.hold!;
     f.t = Math.min(f.T, f.t + dt);
     const s = f.t / f.T, e = s * s * s * (s * (s * 6 - 15) + 10);
+    p.g.rotation.y = this.turn.from + (this.turn.to - this.turn.from) * sm(Math.min(1, s * 1.15));
     const arrive = tv.copy(p.g.position).addScaledVector(h.dir, h.dist * 0.55).add(tv3.set(0, p.rad * 0.4, 0));
     const at = (u: number, out: V3) => {
       // quadratic bezier from → ctrl → arrive
@@ -370,7 +389,7 @@ export class StarSystem {
     this.look.lerp(look, k);
     this.cam.up.lerp(UP, k).normalize();
     this.cam.lookAt(this.look);
-    if (s >= 1) { this.flight = null; f.onArrive(); }
+    if (s >= 1) { this.flight = null; this.landT = 0; this.landFrom.copy(this.ship.position).sub(p.g.position); f.onArrive(); }
   }
 
   dispose(): void { this.k.dispose(); }

@@ -15,6 +15,7 @@ import { text } from '../../engine/text.ts';
 import { P, walkerP } from '../../engine/walkers.ts';
 import { posterSVG } from '../../ui/posters.ts';
 import { me, npcP } from '../common.ts';
+import { breathe } from '../../engine/breathe.ts';
 
 /** Rasterise one of the site's own SVG posters. */
 function svgImage(fav: Favourite, i: number): Promise<HTMLImageElement> {
@@ -30,11 +31,13 @@ export default async function build(k: Kit): Promise<WorldDef> {
   k.setSeed(51);
   const { B, Cy, Co, Sp, G, rnd, sign, dyn } = k;
   const W = k.pathWorld(7.5), PINK = k.neon(0xff5fd2), CYAN = k.neon(0x4fe3ff);
+  await breathe();
   // the cabinet
   B(6, 7, 4, 0x4a3570, 0, -2, 0, W.g); B(6.2, 0.25, 4.2, 0x2d2140, 0, 5, 0, W.g);
   { const c = Co(3.6, 4.5, 0x5a4a6a, 0, 0, 0, W.g, 9); c.rotation.x = Math.PI; c.position.y = -4.25; const c2 = Co(2, 2.6, 0x4a3a5a, 0, 0, 0, W.g, 8); c2.rotation.x = Math.PI; c2.position.set(1.4, -4.8, 1); }
   for (const x of [-3.02, 3.02]) for (let i = 0; i < 6; i++) B(0.04, 0.16, 3.4, i % 2 ? PINK : CYAN, x, -1.6 + i * 1.1, 0, W.g).rotation.x = 0.25;
   { const g = G(); B(6, 0.9, 0.5, 0x2d2140, 0, 0, 0, g); const s = sign('Drive-in & Arcade', 5.2, 0.62, { size: 150, bg: '#140c22', fg: '#ff8ad8', pw: 1400, frame: 0x140c22 }, g); s.position.set(0, 0.14, 0.26); for (let i = 0; i < 22; i++) for (const y of [0.05, 0.85]) Sp(0.035, LAMPM, -2.8 + i * 0.267, y, 0.27, g, 0); W.at(g, 0, 4.15, 2.0); }
+  await breathe();
   // the big screen
   B(5.1, 3.2, 0.12, 0x111018, 0, 0.8, 2.02, W.g);
   const SW = 4.8, SH = 2.9, slides = films.map((f, i) => {
@@ -51,8 +54,10 @@ export default async function build(k: Kit): Promise<WorldDef> {
     g.visible = i === 0;
     return g;
   });
+  await breathe();
   // light spilling from the screen
   k.pointLight(W.g, 1.6, 6, 0xc9b8ff, 0, 2, 3.4);
+  await breathe();
   // the control panel: car park, joystick, buttons
   B(6, 0.6, 3.6, 0x3a2a5a, 0, -0.6, 3.8, W.g); B(6.1, 0.05, 3.7, 0x6a5a8a, 0, -0.045, 3.8, W.g);
   for (let i = 0; i < 6; i++) B(0.04, 0.012, 0.9, 0xf2efe6, -1.5 + i * 0.6, 0, 3.4, W.g);
@@ -62,9 +67,11 @@ export default async function build(k: Kit): Promise<WorldDef> {
   ([[-1.2, 3.4, 0xc4564a], [-0.6, 3.4, 0x4f9c95], [0.6, 3.4, 0xdcaa3e], [1.2, 3.4, 0x8fb0c4]] as const).forEach(([x, z, c]) => W.at(car(c), x, 0, z, 180));
   { const g = k.nocol(G()); for (let i = 0; i < 6; i++) B(0.12, 0.6, 0.5, i % 2 ? 0xf2efe6 : 0xc4564a, -0.3 + i * 0.12, 0, 0, g); B(0.8, 0.05, 0.6, 0xdcaa3e, 0, 0.6, 0, g); for (let i = 0; i < 14; i++) Sp(0.06, 0xfff4cf, (rnd() - 0.5) * 0.5, 0.7 + rnd() * 0.12, (rnd() - 0.5) * 0.35, g, 0); const s = sign('Popcorn', 0.6, 0.18, { size: 70, fg: '#c4564a', pw: 320 }, g); s.position.set(0, 0.28, 0.27); W.at(g, 2.4, 0, 2.7, 0); }
   for (const [x, z] of [[-2.8, 2.6], [2.85, 5.4]] as const) { const g = k.lampPost(true); W.at(g, x, 0, z, x > 0 ? 180 : 0); }
+  await breathe();
   // glass lift
   { const lift = k.mesh(new THREE.CylinderGeometry(0.42, 0.42, 5.4, 16, 1, true), toonMat({ color: 0x8fd0d4, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }), W.g); lift.castShadow = false; lift.position.set(3.45, 2.6, 2.6); k.nopass(lift); for (const y of [0, 5.25]) Cy(0.5, 0.5, 0.08, 0x3a2a5a, 3.45, y - 0.09, 2.6, W.g, 16); for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.78; Cy(0.02, 0.02, 5.3, CYAN, 3.45 + Math.cos(a) * 0.44, 0, 2.6 + Math.sin(a) * 0.44, W.g, 6); } B(0.9, 0.06, 1.2, 0x3a2a5a, 2.95, 5.17, 1.9, W.g); }
   const pad = dyn(G()); Cy(0.38, 0.38, 0.05, 0xdcaa3e, 0, -0.05, 0, pad, 16); W.at(pad, 3.45, 0, 2.6);
+  await breathe();
   // arcade hall on the roof
   { const g = G(); B(4.6, 1.5, 0.9, 0x3a2a5a, 0, 0, 0, g); B(4.8, 0.1, 1.1, 0x2d2140, 0, 1.5, 0, g); B(4.62, 0.04, 0.92, PINK, 0, 1.38, 0, g); const s = sign('Arcade', 1.6, 0.42, { size: 150, bg: '#140c22', fg: '#ff8ad8', pw: 760, frame: 0x140c22 }, g); s.position.set(0, 1.62, 0.3); for (const x of [-1.9, 1.9]) B(0.5, 0.9, 0.03, LAMPM, x, 0.2, 0.46, g); W.at(g, -0.3, 5.25, -0.7); }
   const spots = games.map((gm, i) => {
@@ -78,6 +85,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     W.at(g, x, 5.25, 0.55);
     return x;
   });
+  await breathe();
   // little ships
   const ships = Array.from({ length: 6 }, (_, i) => { const s = dyn(G()), m = i % 2 ? PINK : CYAN; B(0.36, 0.1, 0.2, m, 0, 0, 0, s); B(0.12, 0.1, 0.42, m, -0.1, 0, 0, s); B(0.1, 0.1, 0.1, 0xf2efe6, 0.05, 0.1, 0, s); W.g.add(s); return { s, a: i * 1.05, r: 6 + (i % 3), y: -1 + i * 1.1 }; });
   npcP(k, W, [P(-1.8, 0, 2.7), P(1.5, 0, 2.7)], { look: { top: 0xdcaa3e } });
@@ -93,7 +101,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   });
   const type = (v: boolean) => { rigOf(hero.p).type = v; };
   const phases: Phase[] = [
-    { space: true, at: [15, -58], dist: 2.8, sr: 'Arcade Asteroid: a giant arcade cabinet with a drive-in cinema for a screen.', on: () => { type(false); hero.place(P(0, 0, 5.3), new V3(0, 0, 2)); } },
+    { space: true, at: [15, -58], dist: 2.8, sr: 'Arcade Asteroid: a giant arcade cabinet with a drive-in cinema for a screen.', on: () => { type(false); hero.place(P(0, 0, 5.4), new V3(0, 0, 2)); } },
     { who: hero, cam: { up: 0.75, lookUp: 1.5, ahead: 2.5, back: 1.9, side: 0.1, tall: 2.5 }, sr: `The drive-in. Favourite films, with original posters: ${films.map((f) => f.title).join(', ')}.`, on: () => { type(false); hero.place(P(0, 0, 5.4)); hero.go([P(0, 0, 4.4)], () => { hero.face = new V3(0, 0, 2); }); } },
     { who: hero, sr: 'Past the popcorn cart and up the glass lift.', on: () => { type(false); hero.place(P(0, 0, 4.4)); hero.go([P(1.9, 0, 3.4), P(3, 0, 3.1), P(3.45, 0, 2.6), P(3.45, 5.25, 2.6, { ride: true }), P(2.7, 5.25, 1.7), P(2.2, 5.25, 1.6)]); } },
     { who: hero, cam: { yaw: -10, up: 1, lookUp: 0.95, back: 1.9 }, sr: `The arcade. Favourite games, as original pixel art: ${games.map((g) => g.title).join(', ')}.`, on: () => { type(false); hero.place(P(2.2, 5.25, 1.6)); hero.go([P(spots[1]! + 0.1, 5.25, 1.5), P(spots[1]!, 5.25, 1.2)], () => { hero.face = new V3(spots[1]!, 5.25, 0); type(true); }); } },

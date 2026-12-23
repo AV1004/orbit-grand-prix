@@ -228,6 +228,28 @@ body { line-height: 1.55; }
 .dots-track b { width: 14px; height: 2px; border-radius: 1px; background: var(--ink); opacity: .18; transition: opacity .3s; }
 .dots-track b.on { opacity: .8; }
 
+/* ---- waiting for a world: a tiny star system (transform/opacity only, so it never freezes) -------- */
+.wait {
+  position: absolute; z-index: 4; left: 50%; bottom: calc(46px + env(safe-area-inset-bottom)); width: 72px; height: 72px; margin-left: -36px;
+  pointer-events: none; opacity: 0; transform: scale(.8); transition: opacity .35s, transform .35s; will-change: opacity, transform;
+}
+.wait.on { opacity: 1; transform: none; }
+.wait svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wait circle { fill: none; }
+.wait .wt { stroke: var(--edge); stroke-width: 1.5; }
+.wait .wa { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .4s; }
+.wait .wo { stroke: var(--ink); stroke-width: .8; opacity: .3; }
+.wait .ws { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.wait .wp { position: absolute; inset: 0; will-change: transform; animation: wait-turn 1.5s linear infinite; }
+.wait .wp.b { animation-duration: 2.6s; }
+.wait .wp i { position: absolute; left: 50%; border-radius: 50%; }
+.wait .wp.a i { top: calc(50% - 13.5px); width: 7px; height: 7px; margin: -3.5px; background: #ffc66e; }
+.wait .wp.b i { top: calc(50% - 22.5px); width: 9px; height: 9px; margin: -4.5px; background: #4f9c95; }
+.wait:not(.on) .wp { animation-play-state: paused; }
+@keyframes wait-turn { to { transform: rotate(360deg); } }
+@keyframes wait-fade { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .wait .wp { animation: none; } .wait .wp.b { transform: rotate(140deg); } .wait .ws { animation: wait-fade 1.6s ease-in-out infinite; } }
+
 /* ---- first-visit tap glyph -------------------------------------------------------------- */
 .taphint { position: absolute; z-index: 4; left: 0; top: 0; width: 46px; height: 46px; margin: -8px 0 0 -18px; pointer-events: none; opacity: 0; transition: opacity .5s; }
 .taphint.on { opacity: .9; }

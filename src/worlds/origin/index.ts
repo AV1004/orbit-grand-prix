@@ -15,6 +15,7 @@ import { BUILDING } from '../../engine/palette.ts';
 import type { WorldDef } from '../../engine/runner.ts';
 import { ll, walker } from '../../engine/walkers.ts';
 import { autoRickshaw, bench, clayCup, cow, dog, gradCap, me, npc, pigeon, scooter, scroll, standing } from '../common.ts';
+import { breathe } from '../../engine/breathe.ts';
 
 const SHOPS = [['ચા', 'Chai'], ['પાન', 'Paan'], ['દૂધ', 'Milk'], ['કરિયાણું', 'Grocery'], ['ફરસાણ', 'Farsan'], ['દવાખાનું', 'Clinic'], ['સાયકલ', 'Cycles']];
 const RR = 12, U = 1 / (RR * D2R);
@@ -39,6 +40,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     return n > 0.58 ? 0x7fb069 : n > 0.5 ? 0x8fbb73 : n > 0.42 ? 0xc9bc9a : 0xbfb79c;
   });
 
+  await breathe();
   // ---- buildings ----
   const kinds: ModelName[] = ['house_a', 'house_b', 'house_c', 'house_d'];
   const lineLane = (latFn: (lon: number) => number, lon0: number, lon1: number, opt: { gap?: number; skip?: (lon: number, sd: number) => boolean; pol?: boolean } = {}) => {
@@ -58,6 +60,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
       lon += stepDeg / 2;
     }
   };
+  await breathe();
   // Valay's house, then the about-me facts as shop boards
   const HOME = -50;
   const special: [number, THREE.Group][] = [
@@ -75,6 +78,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   lineLane(ring2, -180, 180, { gap: 0.18 });
   lineLane(ring3, -180, 180, { gap: 0.2, skip: (lon) => lon > 14 && lon < 84 });
   lineLane(ring4, -180, 180, { gap: 0.25 });
+  await breathe();
   // pol gate
   {
     const g = G();
@@ -85,6 +89,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     k.nocol(g);
     W.put(g, lane(-66), -66, { face: [lane(-56), -56] });
   }
+  await breathe();
   // poles, wires, lamps, laundry
   const poles: THREE.Vector3[] = [];
   for (let lon = -60; lon <= 40; lon += 9) {
@@ -109,12 +114,14 @@ export default async function build(k: Kit): Promise<WorldDef> {
       W.g.add(c);
     }
   }
+  await breathe();
   // string lights over the first stretch
   for (let lon = -47; lon <= -5; lon += 14) {
     const a = W.surf(lane(lon) + 5, lon, 1.75), b = W.surf(lane(lon) - 5, lon + 3, 1.7);
     wire(W, a, b, 0.18, 0x3a3a3a);
     for (let i = 1; i < 9; i++) { const t = i / 9, p = a.clone().lerp(b, t); p.addScaledVector(p.clone().normalize(), -0.18 * 4 * t * (1 - t) - 0.03); const s = Sp(0.028, LAMPM, 0, 0, 0, W.g, 1); s.position.copy(p); }
   }
+  await breathe();
   // street life
   for (let lon = -58; lon <= 36; lon += 7) if (rnd() < 0.55) W.put(scooter(k, pick([0xc4564a, 0x4f7fc4, 0xf2efe6, 0xdcaa3e, 0x2b2f33])), lane(lon) + (rnd() < 0.5 ? 1 : -1) * 2.9, lon, { yaw: (rnd() - 0.5) * 40 + 90 });
   for (let lon = -60; lon <= 36; lon += 5) if (rnd() < 0.5) {
@@ -127,6 +134,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   W.put(cow(k), lane(-28) - 1.9, -28, { yaw: 70 });
   W.put(dog(k), lane(-41) - 1.8, -41, { yaw: 30 });
   { const g = G(); B(0.75, 0.05, 0.4, 0xc9a36a, 0, 0.24, 0, g); for (const [x, z] of [[-0.34, -0.17], [0.34, -0.17], [-0.34, 0.17], [0.34, 0.17]] as const) B(0.04, 0.24, 0.04, 0x7d5a3c, x, 0, z, g); W.put(g, lane(-15) - 2.4, -15, { yaw: 80 }); }
+  await breathe();
   // the chai tapri
   const tg = G();
   tg.add(MODELS.tapri.clone(true));
@@ -137,6 +145,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   k.pointLight(dyn(G(tg)), 1.3, 3.5, 0xffc977, 0, 1.05, 0.5);
   W.put(tg, lane(42) + 0.2, 42, { face: [lane(32), 32] });
   W.put(autoRickshaw(k), lane(36) - 2.6, 36, { yaw: 100 });
+  await breathe();
   // chabutro plaza
   const birds: THREE.Object3D[] = [];
   {
@@ -151,6 +160,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   k.lamp(W, 23.5, 30.5, [26, 34], true);
   W.put(bench(k), 23, 31, { face: [26, 34] }); W.put(bench(k), 29, 37, { face: [26, 34] });
   for (let i = 0; i < 10; i++) W.put(pigeon(k), 25 + Math.sin(i) * 2.4, 34 + Math.cos(i * 1.7) * 3, { yaw: i * 77 });
+  await breathe();
   // Sabarmati riverfront
   for (let lat = 6; lat <= 46; lat += 1.5) { const g = G(); B(0.04, 0.28, 0.3, 0xe9e4d8, 0, 0, 0, g); B(0.03, 0.03, 0.3, 0xbfb6a2, 0, 0.28, 0, g); if (Math.abs(lat - 26) > 1.6) W.put(g, lat, RIV - 6.4, { face: [lat, RIV] }); }
   for (let lat = 10; lat <= 42; lat += 8) k.lamp(W, lat + (lat === 26 ? 2.4 : 0), RIV - 7.4, [lat, RIV], lat === 26);
@@ -165,6 +175,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     const la = -62 + rnd() * 124, lo = -180 + rnd() * 360, c = new THREE.Color(W.colorFn(unit(la, lo), la, lo));
     if (c.g > c.r * 1.1) W.put(rnd() < 0.8 ? tree('neem', 0.7 + rnd() * 0.5) : plant(0x4f9a55, 1.4), la, lo, { yaw: rnd() * 360 });
   }
+  await breathe();
   // kites
   const kites: { g: THREE.Group; km: THREE.Mesh; line: THREE.Line; p0: THREE.Vector3; i: number }[] = [];
   const shape = new THREE.Shape(); shape.moveTo(0, 0.22); shape.lineTo(0.16, 0); shape.lineTo(0, -0.22); shape.lineTo(-0.16, 0); shape.closePath();
@@ -180,6 +191,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   W.grass(1800);
   k.clouds(W, 7, 4.5);
 
+  await breathe();
   // ---- people of the pol ----
   const L = (lon: number, o = 0, w = 0) => ll(lane(lon) + o, lon, w);
   npc(k, W, [L(-60, 0.5), L(-20, 0.6), L(10, 0.4), L(-20, -0.4)], { look: { top: 0x8a5a8a } });
@@ -191,11 +203,13 @@ export default async function build(k: Kit): Promise<WorldDef> {
   standing(k, W, L(44.2, 1.9), unit(lane(42), 42), { top: 0x7a8fb8, elder: true }, true);
   standing(k, W, L(41, -2), unit(lane(42), 42.5), { top: 0x5a9a5a });
 
+  await breathe();
   // ---- little me ----
   const hero = walker(k.walkers, W, me(k), 1.1), cup = clayCup(k);
   cup.visible = false;
   holdItem(k, hero.p, cup, 'hand', new V3(0, 0.03, 0.05));
 
+  await breathe();
   // ---- the Academy moon ----
   const pivot = G(k.scene);
   pivot.rotation.z = 0.25;
@@ -238,7 +252,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     MOON.put(g, 10, -14, { face: [0, -14] });
     k.tappable(g, 'Résumé (PDF)', contact.resume);
   }
-  const grad = walker(k.walkers, MOON, me(k, 0.26), 0.38, { bounce: 1 });
+  const grad = walker(k.walkers, MOON, me(k, 0.26), 0.38);
   holdItem(k, grad.p, gradCap(k), 'head', new V3(0, 0.2, 0));
   holdItem(k, grad.p, scroll(k), 'handL', new V3(0, 0.03, 0.05));
 
@@ -264,11 +278,11 @@ export default async function build(k: Kit): Promise<WorldDef> {
     { who: hero, cam: { yaw: -62, back: 1.6, up: 0.6, side: 0 }, sr: `Valay's front door in a winding pol lane. ${profile.bio[0]}`, on: () => { reset(); hero.place(ll(front, HOME + 0.6), unit(front + 3, HOME + 0.6)); } },
     { who: hero, sr: `Shop boards along the lane: ${signposts.map((s) => `${s.label}: ${s.value}`).join('. ')}. ${profile.bio[1]}`, on: () => { reset(); hero.place(ll(front, HOME + 0.6), unit(front + 3, HOME + 0.6)); hero.go([L(-46, 0.4), L(-36, 1.4, 1.4), L(-22, 1.4, 1.4), L(-8, 1.4, 1.4), L(20, 0.2)]); } },
     { who: hero, cam: { yaw: -40 }, sr: `Chai at the tapri on the corner. ${profile.bio[2]}`, on: () => { reset(); hero.place(L(20, 0.2)); hero.go([L(39, 0.1)], () => { hero.face = W.surf(lane(42), 42).normalize(); rigOf(hero.p).cup = true; cup.visible = true; }); } },
-    { who: hero, sr: 'Up the side lane to the plaza: the chabutro bird tower, pigeons, and kids running around.', on: () => { reset(); hero.place(L(34, 1)); hero.go([ll(5, side(5)), ll(22, side(22))], () => { hero.face = unit(26, 34); }); } },
+    { who: hero, sr: 'Up the side lane to the plaza: the chabutro bird tower, pigeons, and kids running around.', on: () => { reset(); hero.place(L(39, 0.1)); hero.go([L(34, 1), ll(5, side(5)), ll(22, side(22))], () => { hero.face = unit(26, 34); }); } },
     { who: hero, cam: { yaw: 25 }, sr: 'The Sabarmati riverfront: railings, lamps, the bridge and kites over the water.', on: () => { reset(); hero.place(ll(22, side(22))); hero.go([ll(26, 39), ll(26, RIV - 8)], () => { hero.face = unit(26, RIV); }); } },
     { space: true, W: MOON, at: [24, -4], dist: 3.2, sr: `The Academy moon. ${edu.degree}, ${edu.institution}.`, on: () => { reset(); moonSpin = false; grad.place(ll(8.6, 0), unit(0, 0)); } },
     {
-      who: grad, cam: { yaw: 150, back: 1.9, up: 0.75 }, sr: 'He bounces out of the Moon Campus in his graduation cap, past the résumé locker, and plants his flag.',
+      who: grad, cam: { yaw: 150, back: 1.9, up: 0.75 }, sr: 'He walks out of the Moon Campus in his graduation cap, past the résumé locker, and plants his flag.',
       on: () => { reset(); moonSpin = false; rigOf(grad.p).wave = false; grad.place(ll(8.6, 0), unit(7, -9)); grad.go([ll(7, -9, 1.2, 0, unit(10, -14)), ll(3, 8)], () => { grad.face = unit(5, 20); rigOf(grad.p).wave = true; }); },
     },
   ];

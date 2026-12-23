@@ -10,6 +10,7 @@ import { V3, toonMat, type Kit } from '../../engine/kit.ts';
 import type { WorldDef } from '../../engine/runner.ts';
 import { P, walkerP } from '../../engine/walkers.ts';
 import { me, npcP } from '../common.ts';
+import { breathe } from '../../engine/breathe.ts';
 
 type Face = 'top' | 'front' | 'right' | 'back' | 'left' | 'bottom';
 const H = 4;
@@ -30,7 +31,7 @@ const COL: Record<string, number> = {
 const AWS = new Set(['AWS EC2', 'Lambda', 'S3', 'SQS', 'SES', 'EventBridge', 'CloudWatch', 'IAM']);
 const css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
-export default function build(k: Kit): WorldDef {
+export default async function build(k: Kit): Promise<WorldDef> {
   k.setSeed(31);
   const { B, Cy, Co, Sp, G, rnd, pick, sign, dyn } = k;
   const W = k.pathWorld(6.5);
@@ -42,6 +43,7 @@ export default function build(k: Kit): WorldDef {
     const z = Cy(0.18, 0.18, 2 * H, 0x2b333d, 0, 0, 0, W.g, 10); z.rotation.x = Math.PI / 2; z.position.set(a * H, b * H, 0);
   }
   const put = (f: Face, o: THREE.Object3D, a: number, b: number, fwd?: V3) => { const [n, u, v] = FACES[f]; return W.atN(o, n.clone().multiplyScalar(H).addScaledVector(u, a).addScaledVector(v, b), n, fwd ?? v.clone().negate()); };
+  await breathe();
   // circuit traces, and the walkway across each face
   for (const f of Object.keys(FACES) as Face[]) {
     for (let i = 0; i < 26; i++) {
@@ -92,6 +94,7 @@ export default function build(k: Kit): WorldDef {
     plate(g, name, AWS.has(name) ? 0xff9900 : col, name === 'RabbitMQ' ? 0.26 : 0.44, 0.1, f === 'right' && name.length > 18 ? 1.5 : 1.25);
     return g;
   };
+  await breathe();
   // slots: rows either side of the walkway, facing it and turned toward whoever arrives
   const ROW = { near: 1.15, far: 2.85 };
   for (const f of Object.keys(FACES) as Face[]) {
@@ -105,14 +108,17 @@ export default function build(k: Kit): WorldDef {
     }
     names.forEach((name, i) => { const s = slots[i]; if (!s) return; put(f, k.nocol(make(name, i + n.x * 3 + n.y * 5 + 8, f)), s[0], s[1], s[2]); });
   }
+  await breathe();
   // data trains along the edges
   const E = (a: [number, number, number], b: [number, number, number]) => [new V3(...a).multiplyScalar(H + 0.18), new V3(...b).multiplyScalar(H + 0.18)] as const;
   const EDGES = [E([-1, 1, 1], [1, 1, 1]), E([1, 1, 1], [1, -1, 1]), E([1, -1, 1], [-1, -1, 1]), E([-1, -1, 1], [-1, 1, 1]), E([1, 1, -1], [1, 1, 1]), E([-1, 1, -1], [1, 1, -1]), E([-1, -1, -1], [-1, -1, 1]), E([1, -1, -1], [-1, -1, -1])];
   const trains: { g: THREE.Group; e: number; k: number }[] = [];
   for (let i = 0; i < 8; i++) { const g = dyn(G()); for (let j = 0; j < 4; j++) B(0.16, 0.16, 0.22, j ? 0x55606d : NEON, 0, -0.08, -j * 0.26, g); W.g.add(g); trains.push({ g, e: i, k: rnd() }); }
+  await breathe();
   // slow satellites give the sky some life
   const sats = [0, 1, 2].map((i) => { const g = dyn(G()); B(0.2, 0.2, 0.3, 0xdfe5ec, 0, -0.1, 0, g); B(0.9, 0.02, 0.22, toonMat({ color: 0x3f6fb8 }), 0, 0, 0, g); W.g.add(g); return { g, a: i * 2.1, t: i * 0.7 }; });
 
+  await breathe();
   // the walk: top → front → right → back → left → bottom, normals easing over each edge
   const N = { top: FACES.top[0], front: FACES.front[0], right: FACES.right[0], back: FACES.back[0], left: FACES.left[0], bottom: FACES.bottom[0] };
   const R = {
@@ -139,7 +145,7 @@ export default function build(k: Kit): WorldDef {
   const phases: Phase[] = [
     { space: true, at: [30, 35], dist: 3, sr: 'Tech Cube: a circuit-board city. Every face is a district and every skill is a building.', on: () => hero.place(P(0, H, -3.6), new V3(0, H, 0)) },
     { who: hero, cam: { up: 1, back: 1.9 }, sr: say('top'), on: () => { hero.place(P(0, H, -3.6), new V3(0, H, 0)); hero.go([P(0, H, 1.4)]); } },
-    { who: hero, cam: { yaw: -12, up: 1, back: 1.9 }, sr: say('front'), on: () => { hero.place(P(0, H, 2.4), new V3(0, H, 4)); hero.go(R.front); } },
+    { who: hero, cam: { yaw: -12, up: 1, back: 1.9 }, sr: say('front'), on: () => { hero.place(P(0, H, 1.4), new V3(0, H, 4)); hero.go(R.front); } },
     { who: hero, cam: { up: 1, back: 1.9 }, sr: say('right'), on: () => { hero.place(last(R.front)); hero.go(R.right); } },
     { who: hero, cam: { up: 1, back: 1.9 }, sr: say('back'), on: () => { hero.place(last(R.right)); hero.go(R.back); } },
     { who: hero, cam: { up: 1, back: 1.9 }, sr: say('left'), on: () => { hero.place(last(R.back)); hero.go(R.left); } },

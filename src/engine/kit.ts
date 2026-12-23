@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { breathe } from './breathe.ts';
 import { LAMPM, WINM, newReg, type Reg } from './core.ts';
 import { tone, BUILDING, INKS } from './palette.ts';
 import { text } from './text.ts';
@@ -307,11 +308,12 @@ export class Kit {
    * camera colliders for tall groups. Groups with a dynamic descendant (a
    * character, anything animated) and groups marked nocol are left alone.
    */
-  bake = (W: World) => {
+  bake = async (W: World) => {
     const g = W.g, m = W.mesh;
     g.updateMatrixWorld(true);
     const hasDyn = (o: THREE.Object3D) => { let d = false; o.traverse((x) => { if (x.userData.dyn) d = true; }); return d; };
-    for (const c of g.children) {
+    for (const c of [...g.children]) {
+      await breathe();
       if (!(c as THREE.Group).isGroup || c.userData.dyn || c.userData.nocol || hasDyn(c)) continue;
       const ci = new THREE.Matrix4().copy(c.matrixWorld).invert(), bx = new THREE.Box3(), m4 = new THREE.Matrix4();
       c.traverse((o) => {
@@ -324,7 +326,9 @@ export class Kit {
       if (sz.y > 0.7 && Math.max(sz.x, sz.z) > 0.6 && bx.min.y < 0.3) { c.updateMatrix(); W.cols.push({ inv: c.matrix.clone().invert(), box: bx, p: c.position.clone() }); }
     }
     const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), buckets = new Map<THREE.Material, THREE.BufferGeometry[]>(), kill: THREE.Object3D[] = [];
-    g.traverse((o) => {
+    const all: THREE.Object3D[] = [];
+    g.traverse((o) => { if ((o as THREE.Mesh).isMesh) all.push(o); });
+    const take = (o: THREE.Object3D) => {
       const me = o as THREE.Mesh;
       if (!me.isMesh || o === m || o instanceof THREE.InstancedMesh || (o as THREE.SkinnedMesh).isSkinnedMesh || o.userData.keep) return;
       let p: THREE.Object3D | null = o;
@@ -338,17 +342,19 @@ export class Kit {
       if (!buckets.has(mt)) buckets.set(mt, []);
       buckets.get(mt)!.push(geo);
       kill.push(o);
-    });
+    };
+    for (const o of all) { take(o); await breathe(); }
     for (const o of kill) { o.parent!.remove(o); const gg = (o as THREE.Mesh).geometry; if (!gg.userData.shared) gg.dispose(); }
-    buckets.forEach((arr, mt) => {
+    for (const [mt, arr] of buckets) {
+      await breathe();
       const mg = mergeGeometries(arr);
       for (const a of arr) a.dispose();
-      if (!mg) return;
+      if (!mg) continue;
       const mm = new THREE.Mesh(mg, mt);
       mm.castShadow = !!(mt as THREE.MeshToonMaterial).isMeshToonMaterial;
       mm.receiveShadow = true;
       g.add(mm);
-    });
+    }
   };
 
   // ---------- props ----------

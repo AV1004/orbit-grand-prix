@@ -41,6 +41,21 @@ export class CamRig {
   private readonly cam: THREE.PerspectiveCamera;
   constructor(cam: THREE.PerspectiveCamera) { this.cam = cam; }
 
+  /** how firmly the person followed is kept in the frame (eases in after a space shot) */
+  private hold = 0;
+  /** After `step`: when he turns a corner the camera turns its head, so he never leaves the picture. */
+  keep(p: V3 | null, dt: number): void {
+    this.hold = p ? this.hold + (1 - this.hold) * (1 - Math.exp(-dt * 2.5)) : 0;
+    if (!p) return;
+    this.cam.updateMatrixWorld();
+    const l = this.cam.worldToLocal(tv.copy(p)), ty = Math.tan((this.cam.fov * D2R) / 2);
+    if (l.lengthSq() < 0.04) return;
+    const over = (a: number, lim: number) => (Math.abs(a) > lim ? a - Math.sign(a) * lim : 0);
+    const x = over(Math.atan2(l.x, -l.z), Math.atan(ty * this.cam.aspect * 0.62)), y = over(Math.atan2(l.y, Math.hypot(l.x, l.z)), Math.atan(ty * 0.7));
+    if (x) this.cam.rotateY(-x * this.hold);
+    if (y) this.cam.rotateX(y * this.hold);
+  }
+
   begin(): void { this.tr = 0; this.yawOff = 0; this.pitchOff = 0; this.zoom = 1; }
 
   space(ph: Phase, main: World): World {
@@ -108,6 +123,9 @@ export class CamRig {
     this.cam.up.lerp(this.up, k).normalize();
     this.cam.lookAt(this.look);
   }
+
+  /** Move with the person followed. */
+  carry(d: V3): void { this.cam.position.add(d); this.look.add(d); }
 
   snap(): void {
     this.tr = 1;

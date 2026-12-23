@@ -12,13 +12,14 @@ import { D2R, V3, mat, type Kit } from '../../engine/kit.ts';
 import type { WorldDef } from '../../engine/runner.ts';
 import { P, walkerP, type PP } from '../../engine/walkers.ts';
 import { me, npcP } from '../common.ts';
+import { breathe } from '../../engine/breathe.ts';
 
 const job = (s: string): Experience => experience.find((e) => e.company.startsWith(s))!;
 const title = (id: string) => projects.find((p) => p.id === id)!.title;
 const when = (e: Experience) => `${e.role} · ${e.start} – ${e.end}`;
 const spoken = (e: Experience) => `${e.company}. ${when(e)}. ${e.groups.map((g) => `${g.label ? g.label + ': ' : ''}${g.highlights.join(' ')}`).join(' ')}`;
 
-export default function build(k: Kit): WorldDef {
+export default async function build(k: Kit): Promise<WorldDef> {
   k.setSeed(11);
   const { B, Cy, Co, Sp, G, rnd, pick, sign, tree, tower2, dyn } = k;
   const free = job('Freelance'), meru = job('Meru'), espark = job('eSparkBiz');
@@ -28,6 +29,7 @@ export default function build(k: Kit): WorldDef {
   const RP = (r: number, a: number, y: number, o: { w?: number; f?: V3 } = {}): PP => { const [x, z] = xz(r, a); return P(x, y, z, o); };
   const ringPut = (obj: THREE.Object3D, r: number, a: number, y: number, face: 'out' | 'in' = 'out') => { const [x, z] = xz(r, a); return W.at(obj, x, y, z, face === 'out' ? 90 - a : 270 - a); };
 
+  await breathe();
   // terraces, core, rock
   const LV = [{ r: 5.3, y: 0, top: 0x7fb069, rim: 0x8a7f74 }, { r: 4.3, y: 3.3, top: 0xc9cdbf, rim: 0x9a9286 }, { r: 3.3, y: 6.6, top: 0xd9dde3, rim: 0xaab0b8 }];
   for (const l of LV) {
@@ -39,6 +41,7 @@ export default function build(k: Kit): WorldDef {
   Cy(1.1, 1.4, 7, 0xb7bfb3, 0, -0.4, 0, W.g, 16);
   for (let y = 0.4; y < 6.6; y += 0.55) Cy(1.13, 1.13, 0.06, 0x8fb0c4, 0, y, 0, W.g, 16);
   { const c = Co(5.2, 5.5, 0x8a7f74, 0, 0, 0, W.g, 10); c.rotation.x = Math.PI; c.position.y = -0.4 - 2.75; const c2 = Co(3, 3, 0x7a7066, 0, 0, 0, W.g, 8); c2.rotation.x = Math.PI; c2.position.set(0.8, -5.6, 0.5); }
+  await breathe();
   // spiral ramps
   const ramp = (r: number, a0: number, a1: number, y0: number, y1: number): PP[] => {
     const pts: PP[] = [], N = 22;
@@ -52,8 +55,9 @@ export default function build(k: Kit): WorldDef {
     }
     return pts;
   };
-  const R1 = ramp(LV[0]!.r - 0.6, 150, 330, 0, 3.3), R2 = ramp(LV[1]!.r - 0.6, 330, 510, 3.3, 6.6);
+  const R1 = ramp(LV[0]!.r - 0.6, 150, 330, 0, 3.3), R2 = ramp(LV[1]!.r - 0.6, 330, 150, 3.3, 6.6); // the second one turns back, clear of the shops on the middle terrace
 
+  await breathe();
   // ---- Freelance & Internship ----
   { const g = k.building({ w: 1.4, d: 1.1, floors: 2, col: 0xe3cfa5, plants: 3 }); const s = sign([free.company, when(free)], 1.7, 0.44, { size: 58, pw: 760, post: 0.55 }, g); s.position.set(0, 0, 1); ringPut(g, 2.6, 90, 0); }
   const prop = (lbl: string, a: number, make: (g: THREE.Group) => void) => { const g = G(); make(g); const s = sign(lbl, 0.9, 0.2, { size: 60, fg: '#3b4a4f', pw: 460, post: 0.35 }, g); s.position.set(0, 0, 0.45); ringPut(g, 3.3, a, 0); };
@@ -68,6 +72,7 @@ export default function build(k: Kit): WorldDef {
   for (let a = 170; a < 400; a += 26) ringPut(k.building({ w: 0.8 + rnd() * 0.3, d: 0.8, floors: 1 + ((rnd() * 2) | 0), plants: 2 }), 2.7, a, 0);
   for (let a = 0; a < 360; a += 30) if (a > 195 && a < 340) ringPut(tree('neem', 0.7 + rnd() * 0.3), 4.95, a + rnd() * 10, 0);
 
+  await breathe();
   // ---- Meru Technosoft ----
   { const g = tower2(0xb7c6d4, 2.4, { w: 1.6, d: 1.1, ant: true }); const s = sign([meru.company, when(meru)], 1.8, 0.44, { size: 56, fg: '#1d3a5a', pw: 780, post: 0.55 }, g); s.position.set(0, 0, 0.9); ringPut(g, 2.2, 30, 3.3); }
   { const g = G(); for (let i = 0; i < 5; i++) Cy(0.11, 0.11, 0.12 + i * 0.07, 0xdcaa3e, (i - 2) * 0.24, 0, 0, g, 12); B(0.4, 0.07, 0.3, 0x7a3a2a, 0.15, 0, 0.35, g); const s = sign(title('work-fintech'), 1, 0.2, { size: 60, pw: 500, post: 0.4 }, g); s.position.set(0, 0, 0.6); ringPut(g, 2.7, 0, 3.3); }
@@ -84,6 +89,7 @@ export default function build(k: Kit): WorldDef {
   for (let a = 100; a < 330; a += 32) { if (a > 140 && a < 200) continue; ringPut(tower2(pick([0xc9cdbf, 0xd5dbe2, 0x9fb3c8]), 0.9 + rnd() * 1.2, { w: 0.7, d: 0.7 }), 2.1, a, 3.3); }
   for (let a = 80; a < 320; a += 40) ringPut(tree('neem', 0.5), 3.95, a, 3.3);
 
+  await breathe();
   // ---- eSparkBiz ----
   const eg = tower2(0xeef2f6, 3.6, { w: 1.5, d: 1.2 });
   const beacon = dyn(G(eg)); beacon.position.y = 3.95; Sp(0.18, LAMPM, 0, 0, 0, beacon, 2);
@@ -102,6 +108,7 @@ export default function build(k: Kit): WorldDef {
     for (let i = 0; i < 2; i++) { const c = dyn(G(g)); B(0.3, 0.12, 0.18, 0xdcaa3e, 0, 0.04, 0, c); B(0.16, 0.1, 0.16, 0x2f3d48, -0.02, 0.16, 0, c); c.userData.a = i * Math.PI; taxis.push(c); }
     const s = sign(title('work-mobility'), 1.1, 0.2, { size: 60, pw: 520, post: 0.35 }, g); s.position.set(0, 0, 0.75); ringPut(g, 1.75, 300, 6.6);
   }
+  await breathe();
   // two more industries at the same company, as small shopfronts
   espark.groups.slice(2).forEach((gr, i) => {
     const g = G(), c = i ? 0xa9cdb8 : 0xd99a92;
@@ -131,12 +138,12 @@ export default function build(k: Kit): WorldDef {
   const start = arc(4.05, 30, 62, 0), type = (v: boolean) => { rigOf(hero.p).type = v; };
   const stop = (p: PP[], w: number, f: V3) => { p[p.length - 1] = { ...p[p.length - 1]!, w, f }; return p; };
   const phases: Phase[] = [
-    { space: true, at: [25, 0], dist: 3.1, sr: `Career Spire: three terraces, one for each chapter of work: ${free.company}, ${meru.company} and ${espark.company}.`, on: () => { type(false); hero.place(RP(4.05, 90, 0), F(2.6, 90, 0)); } },
+    { space: true, at: [25, 0], dist: 3.1, sr: `Career Spire: three terraces, one for each chapter of work: ${free.company}, ${meru.company} and ${espark.company}.`, on: () => { type(false); hero.place(RP(4.05, 30, 0), F(4.05, 62, 0)); } },
     { who: hero, cam: { yaw: -30, tall: 1.8 }, sr: spoken(free), on: () => { type(false); hero.place(RP(4.05, 30, 0)); hero.go([...stop(start.slice(1), 1.2, F(3.3, 62, 0)), ...stop(arc(4.05, 62, 90, 0), 1.2, F(2.6, 90, 0)), ...stop(arc(4.05, 90, 118, 0), 1.2, F(3.3, 118, 0)), ...arc(4.05, 118, 138, 0)]); } },
     { who: hero, sr: 'Up the first spiral ramp.', on: () => { type(false); hero.place(RP(4.05, 138, 0)); hero.go([...R1, RP(3.4, 340, 3.3)]); } },
     { who: hero, cam: { yaw: -25, tall: 1.8 }, sr: spoken(meru), on: () => { type(false); hero.place(RP(3.4, 340, 3.3)); hero.go([...stop(arc(3.5, 350, 390, 3.3), 1.4, F(2.2, 30, 3.3)), ...stop(arc(3.5, 30, 62, 3.3), 1, F(2.6, 62, 3.3))]); } },
-    { who: hero, sr: 'Up the second ramp to the top terrace.', on: () => { type(false); hero.place(RP(3.5, 10, 3.3)); hero.go([RP(3.5, -15, 3.3), ...R2, RP(2.6, 512, 6.6)]); } },
-    { who: hero, cam: { yaw: -35, tall: 1.8 }, sr: spoken(espark), on: () => { type(false); hero.place(RP(2.6, 510, 6.6)); hero.go([...arc(2.75, 152, 160, 6.6)], () => { hero.face = F(1.5, 160, 6.6); type(true); }); } },
+    { who: hero, sr: 'Up the second ramp to the top terrace.', on: () => { type(false); hero.place(RP(3.5, 62, 3.3)); hero.go([...arc(3.5, 62, -24, 3.3).slice(1), ...R2, RP(2.6, 512, 6.6)]); } },
+    { who: hero, cam: { yaw: -35, tall: 1.8 }, sr: spoken(espark), on: () => { type(false); hero.place(RP(2.6, 512, 6.6)); hero.go([...arc(2.75, 152, 160, 6.6)], () => { hero.face = F(1.5, 160, 6.6); type(true); }); } },
   ];
   return { main: W, phases };
 }

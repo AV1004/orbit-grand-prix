@@ -13,8 +13,9 @@ import { ll, walker, type LL } from '../../engine/walkers.ts';
 import { holdItem } from '../../characters/anime.ts';
 import { rigOf } from '../../characters/rig.ts';
 import { clayCup, dog, me, npc } from '../common.ts';
+import { breathe } from '../../engine/breathe.ts';
 
-export default function build(k: Kit): WorldDef {
+export default async function build(k: Kit): Promise<WorldDef> {
   k.setSeed(71);
   const { B, Cy, Co, Sp, To, G, rnd, pick, sign, tree, plant, dyn } = k;
   const OC = unit(-10, -30), MC = unit(22, 70), MID = unit(6, 20), RR = 10;
@@ -32,6 +33,7 @@ export default function build(k: Kit): WorldDef {
     const n = fbm(v.x * 3, v.y * 3, v.z * 3);
     return n > 0.55 ? 0x5f9e4a : n > 0.45 ? 0x6fae55 : 0x82bd62;
   }, k.scene, 16);
+  await breathe();
   // the mountain: a stepped cone sunk into the sphere
   const RB = 4.6, RT = 1.1, HM = 7, SINK = 1.2, TOP = HM - SINK;
   const hAt = (d: number) => (d <= RT ? TOP : Math.max(0, -SINK + (HM * (RB - d)) / (RB - RT) + (d * d) / (2 * RR)));
@@ -39,11 +41,13 @@ export default function build(k: Kit): WorldDef {
   const c = MC.clone(), e1 = new V3(0, 1, 0).projectOnPlane(c).normalize(), e2 = new V3().crossVectors(c, e1);
   const onM = (d: number, a: number) => c.clone().multiplyScalar(RR).addScaledVector(e1, Math.cos(a) * d).addScaledVector(e2, Math.sin(a) * d).normalize();
   const place = (o: THREE.Object3D, v: V3, h: number, f: V3 | null = null) => { o.position.copy(v).multiplyScalar(RR + h); W.orient(o, v, f); W.g.add(o); return o; };
+  await breathe();
   // the trail: stone slabs cut into the slope
   const trail: LL[] = [], TN = 40;
   for (let i = 0; i <= TN; i++) { const d = 4.9 - i * (4.2 / TN), a = 3.4 + i * 0.27; trail.push({ v: onM(d, a), w: 0, h: hAt(d) + 0.1, f: null }); }
   trail.forEach((p, i) => { const n = trail[i + 1]; if (!n) return; for (let j = 0; j < 2; j++) { const v = p.v.clone().lerp(n.v, j / 2).normalize(), g = k.nocol(G()); B(0.62, 0.16, 0.42, i % 2 ? 0xd9cbb0 : 0xcbbca0, 0, -0.18, 0, g); place(g, v, p.h + ((n.h - p.h) * j) / 2, n.v); if (i % 5 === 0 && !j) { Cy(0.02, 0.025, 0.5, 0x6b4a2f, 0.34, -0.05, 0, g, 5); Sp(0.05, LAMPM, 0.34, 0.48, 0, g, 1); } } });
   for (let i = 0; i < 34; i++) { const d = 2.6 + (i % 5) * 0.5, a = i * 0.83, v = onM(d, a); if (trail.some((p) => p.v.angleTo(v) * RR < 0.6)) continue; place(k.nocol(tree('pine', 0.55 + (i % 3) * 0.15)), v, hAt(d) - 0.12); }
+  await breathe();
   // summit camp
   const camp = dyn(G());
   { const tent = k.mesh(new THREE.ConeGeometry(0.42, 0.52, 4), 0xdcaa3e, camp); tent.position.set(-0.45, 0.26, -0.3); tent.rotation.y = 0.78; B(0.18, 0.28, 0.02, 0x5a4030, -0.3, 0, 0.0, camp).rotation.set(-0.5, 0.78, 0); for (let i = 0; i < 5; i++) { const l = B(0.3, 0.05, 0.05, 0x6b4a2f, 0.3, 0, 0.1, camp); l.rotation.y = i * 0.63; } for (let i = 0; i < 7; i++) Sp(0.05, 0x8a8f99, 0.3 + Math.cos(i * 0.9) * 0.2, 0.02, 0.1 + Math.sin(i * 0.9) * 0.2, camp, 0); Cy(0.09, 0.09, 0.34, 0x7d5a3c, 0.72, 0, 0.3, camp, 8).rotation.z = 1.57; }
@@ -51,6 +55,7 @@ export default function build(k: Kit): WorldDef {
   k.pointLight(camp, 2, 5, 0xff9a3a, 0.3, 0.5, 0.1); k.glow(camp, 1, 0.3, 0.03, 0.1, 0xff9a3a);
   const smoke = k.smoke(dyn(G(camp)), 0.3, 0.4, 0.1, 0xdddddd, 0.7);
   place(camp, c, TOP, unit(0, 70));
+  await breathe();
   // beach
   ([[2, -40], [5, -32], [10, -19], [6, -8], [0, -5], [-24, -52], [-30, -36], [-28, -14], [-12, -2]] as const).forEach(([a, b], i) => W.put(k.nocol(tree('palm', 0.75 + (i % 2) * 0.2)), a, b, { yaw: i * 50 }));
   { const g = G(); Cy(0.45, 0.5, 0.55, 0xc9a36a, 0, 0, 0, g, 12); Co(0.75, 0.55, 0xb89350, 0, 0.55, 0, g, 12); B(0.22, 0.36, 0.03, 0x6b4a2f, 0, 0, 0.48, g); for (const x of [-0.26, 0.26]) B(0.1, 0.12, 0.03, LAMPM, x, 0.22, 0.42, g); const s = sign('Beach Hut', 0.6, 0.16, { size: 70, fg: '#7a4a2a', pw: 320 }, g); s.position.set(0, 0.42, 0.52); W.put(g, 7.6, -26, { face: [-10, -30] }); }
@@ -81,10 +86,10 @@ export default function build(k: Kit): WorldDef {
   const cup = (v: boolean) => { mug.visible = v; rigOf(hero.p).cup = v; };
   const loves = favourites.loves;
   const phases: Phase[] = [
-    { space: true, at: [18, 14], dist: 3, sr: `Escape Island: a little ocean world. Things I love: ${loves.join(', ')}.`, on: () => { cup(false); hero.place(ll(2, -36), unit(-10, -30)); } },
+    { space: true, at: [18, 14], dist: 3, sr: `Escape Island: a little ocean world. Things I love: ${loves.join(', ')}.`, on: () => { cup(false); hero.place(ll(1.4, -40), unit(1.6, -31)); } },
     { who: hero, cam: { yaw: -30 }, sr: 'The beach: palms, a hut, deck chairs, a kayak in the lagoon and waves rolling in.', on: () => { cup(false); hero.place(ll(1.4, -40)); hero.go([ll(1.6, -31, 1, 0, unit(-10, -28)), ll(1.4, -21.5)], () => { hero.face = unit(-10, -22); }); } },
     { who: hero, cam: { up: 0.95, back: 2 }, sr: 'The trail spirals up through the pines toward the snow line.', on: () => { cup(false); hero.place(trail[4]!); hero.go(trail.slice(5, 28)); } },
-    { who: hero, cam: { yaw: 25, up: 0.85, back: 1.8 }, sr: 'The summit: a tent, a crackling campfire, fireflies and a sky full of stars.', on: () => { cup(false); hero.place(trail[30]!); hero.go([...trail.slice(31), { v: onM(0.55, 14.2), w: 0, h: TOP, f: null }], () => { hero.face = c; cup(true); }); } },
+    { who: hero, cam: { yaw: 25, up: 0.85, back: 1.8 }, sr: 'The summit: a tent, a crackling campfire, fireflies and a sky full of stars.', on: () => { cup(false); hero.place(trail[27]!); hero.go([...trail.slice(28), { v: onM(0.55, 14.2), w: 0, h: TOP, f: null }], () => { hero.face = c; cup(true); }); } },
   ];
   return { main: W, phases };
 }

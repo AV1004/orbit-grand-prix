@@ -12,8 +12,9 @@ import { D2R, V3, angDeg, fbm, lerp, toonMat, unit, type Kit } from '../../engin
 import type { WorldDef } from '../../engine/runner.ts';
 import { ll, walker } from '../../engine/walkers.ts';
 import { me, npc } from '../common.ts';
+import { breathe } from '../../engine/breathe.ts';
 
-export default function build(k: Kit): WorldDef {
+export default async function build(k: Kit): Promise<WorldDef> {
   k.setSeed(81);
   const { B, Cy, Sp, G, rnd, pick, sign, dyn } = k;
   const CR = ([[20, 10, 9], [-15, 40, 7], [35, -60, 6], [-30, -20, 8], [5, 120, 10], [-40, 160, 7], [50, 80, 5], [0, -120, 8], [-55, -90, 9]] as const).map(([a, b, r]) => [unit(a, b), r] as const);
@@ -23,6 +24,7 @@ export default function build(k: Kit): WorldDef {
     return fbm(v.x * 4, v.y * 4, v.z * 4) > 0.55 ? 0x8d889c : 0x7f7a8e;
   }, k.scene, 7);
   W.noSky = true;
+  await breathe();
   // the dish
   const dish = dyn(G()), beamM = k.basic(0x9ff0ff, { transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
   const rings: { o: THREE.Mesh; m: THREE.MeshBasicMaterial; k: number }[] = [];
@@ -34,6 +36,7 @@ export default function build(k: Kit): WorldDef {
     for (let i = 0; i < 4; i++) { const m = k.basic(0x9ff0ff, { transparent: true, opacity: 0, depthWrite: false }), o = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.03, 4, 32), m); o.rotation.x = Math.PI / 2; dish.add(o); k.nopass(o); rings.push({ o, m, k: i / 4 }); }
     W.put(g, 13, -16, { face: [0, -16] });
   }
+  await breathe();
   // the contact wall
   const user = (u: string) => u.replace(/\/$/, '').split('/').pop()!;
   const panels: [string, string, string][] = [
@@ -60,10 +63,12 @@ export default function build(k: Kit): WorldDef {
   for (const [a, b] of [[3, -7], [3, -3], [5, 24]] as const) { const g = G(); B(0.05, 0.4, 0.05, 0x9aa0aa, 0, 0, 0, g); const p = B(0.6, 0.03, 0.4, 0x2f4a6a, 0, 0.4, 0, g); p.rotation.x = 0.5; W.put(g, a + 8, b * 1.2, { face: [0, b] }); }
   const rover = dyn(G()); B(0.5, 0.16, 0.34, 0xdfe3ea, 0, 0.1, 0, rover); B(0.16, 0.16, 0.16, 0xdcaa3e, 0.12, 0.26, 0, rover); B(0.3, 0.02, 0.3, 0x2f4a6a, -0.1, 0.3, 0, rover); for (const [x, z] of [[-0.18, 0.18], [0.18, 0.18], [-0.18, -0.18], [0.18, -0.18]] as const) { const w = Cy(0.07, 0.07, 0.05, 0x333333, x, 0, z, rover, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.07; } W.g.add(rover);
   for (let i = 0; i < 40; i++) { const la = -70 + rnd() * 140, lo = -180 + rnd() * 360; if (la > -4 && la < 20 && Math.abs(lo) < 34) continue; const g = G(); Sp(0.15 + rnd() * 0.35, pick([0x6f6a7c, 0x8d889c, 0x5f5a6c]), 0, 0.05, 0, g, 0); W.put(g, la, lo); }
+  await breathe();
   // the comet tail: one instanced draw
   const TN = 180, tail = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.09, 0), k.basic(0xffffff, { transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }), TN), bits = Array.from({ length: TN }, () => ({ k: rnd(), o: new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(5), s: 0.6 + rnd() }));
   bits.forEach((_, i) => tail.setColorAt(i, new THREE.Color(pick([0x9ff0ff, 0xffffff, 0xc9b8ff])))); tail.frustumCulled = false; k.scene.add(tail); k.nopass(tail);
   const TD = new V3(-1, 0.25, -0.6).normalize(), m4 = new THREE.Matrix4(), tv = new V3(), q0 = new THREE.Quaternion(), sv = new V3();
+  await breathe();
   // the quiet way home
   { const s = sign('Back to the star', 0.62, 0.16, { size: 64, fg: '#3b4a4f', pw: 420, post: 0.22 }, null); W.put(s, 0.5, 12.4, { face: [-10, 11] }); k.tappable(s, 'Back to the star', undefined, () => k.actions.home?.()); }
 
@@ -86,10 +91,10 @@ export default function build(k: Kit): WorldDef {
   });
   const wave = (v: boolean) => { rigOf(hero.p).wave = v; };
   const phases: Phase[] = [
-    { space: true, at: [16, -10], dist: 3.2, sr: 'Signal Asteroid, at the edge of the system: a cratered rock with a comet tail and a big dish.', on: () => { firing = false; wave(false); hero.place(ll(3, -24), unit(12, -14)); } },
+    { space: true, at: [16, -10], dist: 3.2, sr: 'Signal Asteroid, at the edge of the system: a cratered rock with a comet tail and a big dish.', on: () => { firing = false; wave(false); hero.place(ll(1, -26), unit(3, -17)); } },
     { who: hero, cam: { up: 0.6, lookUp: 1.25, back: 1.9 }, sr: 'The dish swings up and fires a signal into space.', on: () => { firing = true; wave(false); hero.place(ll(1, -26)); hero.go([ll(3, -17)], () => { hero.face = unit(13, -16); }); } },
-    { who: hero, cam: { yaw: 0, back: 1.7, up: 0.85, side: 0.35, tall: 1.8 }, sr: `Say hello: ${panels.map(([a, b]) => `${a}, ${b}`).join('; ')}.`, on: () => { firing = true; wave(false); hero.place(ll(3, -14)); hero.go([ll(-3, 0), ll(-4.5, 6)], () => { hero.face = unit(9.5, 7); }); } },
-    { who: hero, cam: { yaw: 180, back: 1.7, up: 0.7, side: -0.12 }, sr: `${profile.name.split(' ')[0]} turns around and waves goodbye. Thanks for visiting.`, on: () => { firing = true; hero.place(ll(-1, 7), unit(-16, 7)); wave(true); } },
+    { who: hero, cam: { yaw: 0, back: 1.7, up: 0.85, side: 0.35, tall: 1.8 }, sr: `Say hello: ${panels.map(([a, b]) => `${a}, ${b}`).join('; ')}.`, on: () => { firing = true; wave(false); hero.place(ll(3, -17)); hero.go([ll(3, -14), ll(-3, 0), ll(-4.5, 6)], () => { hero.face = unit(9.5, 7); }); } },
+    { who: hero, cam: { yaw: 180, back: 1.7, up: 0.7, side: -0.12 }, sr: `${profile.name.split(' ')[0]} turns around and waves goodbye. Thanks for visiting.`, on: () => { firing = true; wave(false); hero.place(ll(-4.5, 6)); hero.go([ll(-1, 7)], () => { hero.face = unit(-16, 7); wave(true); }); } },
   ];
   return { main: W, phases };
 }
