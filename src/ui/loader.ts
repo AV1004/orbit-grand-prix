@@ -25,7 +25,7 @@ export class Loader {
     this.root.className = 'loader';
     this.root.innerHTML = `
       <div class="loader-in">
-        <h1 class="loader-title">valay<b>.orbit</b></h1>
+        <h1 class="loader-title">helio<b>sphere</b></h1>
         <button type="button" class="loader-go" aria-label="Loading" aria-disabled="true">
           <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="${R}"/><circle class="arc" cx="50" cy="50" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
           <span class="pct" aria-hidden="true">0%</span>

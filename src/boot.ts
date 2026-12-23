@@ -89,7 +89,7 @@ async function to3D(remember: boolean): Promise<void> {
   starting = true;
   setMode('3d', remember);
   try {
-    const { startWorld } = await import('./space/app.ts');
+    const { startWorld } = await import('./system/app.ts');
     world = await startWorld(app, {
       onRecruiterMode: () => to2D(true),
       onSlow: () => {

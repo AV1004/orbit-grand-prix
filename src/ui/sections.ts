@@ -290,7 +290,7 @@ export function recruiterHTML(): string {
       <div class="r-wrap r-top">
         <a class="r-brand" href="#top">${esc(profile.name)}</a>
         <nav aria-label="Sections"><ul>${SECTIONS.map((s) => `<li><a href="#${s.id}">${esc(s.label)}</a></li>`).join('')}</ul></nav>
-        <button type="button" class="btn btn-primary r-3d" data-action="mode-3d" hidden>Explore the 3D solar system</button>
+        <button type="button" class="btn btn-primary r-3d" data-action="mode-3d" hidden>Explore the 3D star system</button>
       </div>
     </header>
     <main class="r-main" id="top">

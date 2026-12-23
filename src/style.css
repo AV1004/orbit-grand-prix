@@ -1,6 +1,6 @@
-/* valay.orbit: one stylesheet for the 3D chrome (loader, corner icons, fade cut,
-   offscreen keyboard mirror, ?debug overlay) and the 2D recruiter page. Real = black and white (default);
-   Hologram = cyan. */
+/* Heliosphere: one stylesheet for the 3D chrome (loader, corner icons, fade cut,
+   offscreen keyboard mirror, ?debug overlay) and the 2D recruiter page. White is the default theme;
+   Cyan the alternative. */
 @font-face { font-family: 'Space Grotesk'; font-weight: 400; font-display: swap; src: url('/fonts/space-grotesk-latin-400-normal.woff') format('woff'); }
 @font-face { font-family: 'Space Grotesk'; font-weight: 500; font-display: swap; src: url('/fonts/space-grotesk-latin-500-normal.woff') format('woff'); }
 @font-face { font-family: 'Space Grotesk'; font-weight: 600; font-display: swap; src: url('/fonts/space-grotesk-latin-600-normal.woff') format('woff'); }
@@ -19,7 +19,7 @@
   color: var(--ink);
   background: var(--bg);
 }
-[data-theme="holo"] {
+[data-theme="cyan"] {
   --bg: #000306;
   --ink: #dffaff;
   --mute: #86c3cf;

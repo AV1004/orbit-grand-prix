@@ -74,7 +74,7 @@ export const profile = {
   bio: [
     "I'm a full stack developer from Ahmedabad, India. I build production software end to end: React front ends, Node.js and NestJS backends, microservices, and the AWS infrastructure they run on.",
     "Since 2024 I've shipped real products in healthcare, mobility, fintech and education. That includes an AI-powered medical records platform, a ride-hailing platform with real-time dispatch and live tracking, and accounting microservices for a fintech SaaS.",
-    "Away from work I build playful 3D experiences for the web with Three.js, like the solar system you're flying through right now.",
+    "Away from work I build playful 3D experiences for the web with Three.js, like the star system you're flying through right now.",
   ],
   /** Resume "Objective" block. A condensed form of the bio. */
   summary:
@@ -301,6 +301,19 @@ export const projects: Project[] = [
 
   // ---- Personal: featured ----------------------------------------------------
   {
+    id: 'heliosphere',
+    title: 'Heliosphere',
+    tagline: '3D portfolio star system',
+    description:
+      'This portfolio: a star system of tiny hand-drawn worlds. Cel shading, an ink-line post-process, a walking character and spring cameras, written in Three.js and TypeScript.', // [code] this repo
+    tech: ['Three.js', 'TypeScript', 'Vite', 'GLSL'],
+    live: 'https://valay-orbit.vercel.app',
+    github: 'https://github.com/AV1004/orbit-grand-prix',
+    images: [],
+    featured: true,
+    kind: 'personal',
+  },
+  {
     id: 'ecomsphere',
     title: 'EcomSphere',
     tagline: '3D e-commerce platform',
@@ -492,6 +505,9 @@ export const favourites = {
     { title: 'Need for Speed: Most Wanted', motif: 'tail-light streaks on a wet night road, police-light glow', palette: ['#0e1013', '#e6a23c', '#3a7bd5'] },
     { title: 'Plants vs. Zombies', motif: 'a cheerful sunflower and a garden lawn grid at sunset', palette: ['#2e4a1f', '#f7c948', '#8fd16a'] },
   ] satisfies Favourite[],
+  /** Thali Planet: one katori per district, from the rebuild brief. [chat] */
+  foodDistricts: ['Gujarati thali', 'Farsan', 'Samosa', 'Pizza', 'Pasta & noodles', 'Paneer tikka', 'Ice cream', 'Cakes'],
+  favouriteFood: 'Waffles',
   food: ['All Indian food, especially Gujarati', 'Samosa, always samosa', 'Chai'],
   /** Pluto's ice crystals, one at a time. General, well-established facts. */
   facts: [

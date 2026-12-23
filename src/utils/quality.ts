@@ -1,26 +1,27 @@
 /**
  * Quality tiers. Picked once at start-up from a URL override (?quality=low),
  * a remembered choice, or a cheap device heuristic. The FPS watchdog in
- * src/space/app.ts can step down at runtime (bloom off, pixel ratio 1).
+ * src/system/app.ts can step down at runtime.
  *
- *            pixel ratio  bloom  MSAA  planet detail  belt rocks  stars
- *   high     ≤ 2          yes    4     100%           2200        7000
- *   medium   ≤ 1.5        yes    0      80%           1500        7000
- *   low      1            no     0      60%            900        3500
+ *            pixel ratio  MSAA  ink normals/depth  shadow map
+ *   high     <= 2         4     full size          2048
+ *   medium   <= 1.5       0     half size          1024
+ *   low      1            0     half size          off
  */
 export type Tier = 'high' | 'medium' | 'low';
 
 export interface Quality {
   tier: Tier;
   maxPixelRatio: number;
-  post: boolean;
   msaa: number;
+  halfNormals: boolean;
+  shadow: number;
 }
 
 const PRESETS: Record<Tier, Omit<Quality, 'tier'>> = {
-  high: { maxPixelRatio: 2, post: true, msaa: 4 },
-  medium: { maxPixelRatio: 1.5, post: true, msaa: 0 },
-  low: { maxPixelRatio: 1, post: false, msaa: 0 },
+  high: { maxPixelRatio: 2, msaa: 4, halfNormals: false, shadow: 2048 },
+  medium: { maxPixelRatio: 1.5, msaa: 0, halfNormals: true, shadow: 1024 },
+  low: { maxPixelRatio: 1, msaa: 0, halfNormals: true, shadow: 0 },
 };
 
 const KEY = 'vo.quality';

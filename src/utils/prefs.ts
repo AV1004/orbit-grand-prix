@@ -2,7 +2,7 @@
  * Remembered visitor choices (localStorage, prefix "vo."). Every read and
  * write survives blocked storage (private mode, strict cookie settings).
  */
-export type Theme = 'real' | 'holo';
+export type Theme = 'white' | 'cyan';
 export type Speed = 'pause' | 'slow' | 'normal' | 'fast';
 
 export const SPEEDS: Speed[] = ['pause', 'slow', 'normal', 'fast'];
@@ -16,13 +16,15 @@ function write(key: string, value: string): void {
 }
 
 export const prefs = {
-  theme(): Theme { return read('theme') === 'holo' ? 'holo' : 'real'; },
+  theme(): Theme { return read('theme') === 'cyan' ? 'cyan' : 'white'; },
   setTheme(t: Theme): void { write('theme', t); },
   speed(reducedMotion: boolean): Speed {
     const v = read('speed');
     return (SPEEDS as string[]).includes(v ?? '') ? (v as Speed) : reducedMotion ? 'slow' : 'normal';
   },
   setSpeed(s: Speed): void { write('speed', s); },
+  tod(): 'night' | 'morning' { return read('tod') === 'morning' ? 'morning' : 'night'; },
+  setTod(t: 'night' | 'morning'): void { write('tod', t); },
   hinted(): boolean { return read('hinted') === '1'; },
   setHinted(): void { write('hinted', '1'); },
 };

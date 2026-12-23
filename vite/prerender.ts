@@ -37,7 +37,7 @@ function headTags(base: string): string {
     `<meta property="og:image" content="${esc(abs('og-image.jpg'))}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
-    `<meta property="og:image:alt" content="A stylised solar system: the Sun, banded Jupiter and ringed Saturn on black space, with the name Valay Andhariya." />`,
+    `<meta property="og:image:alt" content="A small hand-drawn star system: outlined, cel-shaded little worlds circling a glowing reactor core." />`,
     site.url ? `<meta property="og:url" content="${esc(site.url)}" />` : '',
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(title)}" />`,
@@ -47,12 +47,12 @@ function headTags(base: string): string {
   ].filter(Boolean).join('\n    ');
 }
 
-const MODE_SCRIPT = `<script>(function(){var m='3d';try{var q=new URLSearchParams(location.search).get('mode');var s=localStorage.getItem('vo.mode');m=q==='2d'||q==='3d'?q:s==='2d'?'2d':'3d';}catch(e){}document.documentElement.setAttribute('data-mode',m);var t='real';try{t=localStorage.getItem('vo.theme')==='holo'?'holo':'real';}catch(e){}document.documentElement.setAttribute('data-theme',t);})();</script>`;
+const MODE_SCRIPT = `<script>(function(){var m='3d';try{var q=new URLSearchParams(location.search).get('mode');var s=localStorage.getItem('vo.mode');m=q==='2d'||q==='3d'?q:s==='2d'?'2d':'3d';}catch(e){}document.documentElement.setAttribute('data-mode',m);var t='white';try{t=localStorage.getItem('vo.theme')==='cyan'?'cyan':'white';}catch(e){}document.documentElement.setAttribute('data-theme',t);})();</script>`;
 
 export function prerender(): Plugin {
   let base = '/';
   return {
-    name: 'ogp-prerender',
+    name: 'heliosphere-prerender',
     configResolved(config) {
       base = config.base;
     },
