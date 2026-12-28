@@ -196,8 +196,8 @@ export const experience: Experience[] = [
       {
         // [chat] freelance role: full stack + deployments, DevOps, AWS
         highlights: [
-          'Education: rebuilt a UK tutoring marketplace as a full stack developer.',
-          'Generative AI: built an AI image-generation web app end to end.',
+          'Education: rebuilt a UK tutoring marketplace as a full stack developer, with React, Node.js, Express and PostgreSQL.',
+          'Generative AI: built an AI image-generation web app end to end with React, Node.js, Express, MongoDB and OpenAI.',
           'Fintech: built a UPI-style banking app whose core is its security layer: an RSA-2048 key pair per user, SHA-256 signatures checked on sign-up and on every transfer, an AES-encrypted UPI PIN, and bcrypt-hashed passwords, device details and email OTPs.',
           'Owned deployments and DevOps on AWS for freelance clients.',
           'Internship: built MERN e-commerce apps with Redux, REST APIs and Stripe payments.',
@@ -349,7 +349,7 @@ export const projects: Project[] = [
     description:
       'A full-stack 3D e-commerce platform. You can browse and inspect products from every angle in 3D. It has a responsive Tailwind UI, Stripe checkout and REST APIs secured with JWT.',
     tech: ['React', 'React Three Fiber', 'Three.js', 'Tailwind CSS', 'Node.js', 'Express', 'MongoDB', 'Stripe', 'JWT'],
-    live: 'https://ecom-sphere.vercel.app',
+    // add `live` back when the app is online again: https://ecom-sphere.vercel.app
     github: 'https://github.com/AV1004/EcomSphere',
     images: ['/projects/econsphere.webp'],
     featured: true,
@@ -361,7 +361,7 @@ export const projects: Project[] = [
     tagline: 'Visual MongoDB schema designer',
     description: 'A simple, intuitive tool to visually design and manage MongoDB schemas, so developers can create, edit and understand database structures with ease.',
     tech: ['React Router (SSR)', 'TypeScript', 'Tailwind CSS', 'Radix UI', 'Docker'],
-    live: 'https://designschema.vercel.app',
+    // add `live` back when the app is online again: https://designschema.vercel.app
     images: [], // no screenshot yet: see the replace-me checklist
     featured: true,
     kind: 'personal',
@@ -387,7 +387,7 @@ export const projects: Project[] = [
     // [code] AV1004/UPIBanking + AV1004/UPIBankingAPI (crypto RSA/SHA-256, crypto-js AES, bcrypt)
     description: 'A UPI-style banking app with sign-up, account management, balance checks and fund transfers on its own REST API. Each user gets an RSA-2048 key pair; sign-up and every transfer are verified with a SHA-256 signature, the UPI PIN travels AES-encrypted, and passwords, device details and email OTPs are stored as bcrypt hashes.',
     tech: ['React', 'Material Tailwind', 'Node.js', 'Express', 'MongoDB', 'RSA + SHA-256 signatures', 'AES', 'bcrypt', 'JWT', 'Nodemailer'],
-    live: 'https://xyz-banking.vercel.app',
+    // add `live` back when the app is online again: https://xyz-banking.vercel.app
     github: 'https://github.com/AV1004/UPIBanking',
     images: ['/projects/upiBanking.webp'],
     featured: false,
@@ -423,7 +423,7 @@ export const projects: Project[] = [
     tagline: 'Social events portal',
     description: 'A social platform where users add and manage events, built to practice TanStack Query.',
     tech: ['React', 'TanStack Query', 'React Router', 'Express', 'MongoDB'],
-    live: 'https://social-events-portalfrontend-kucmphkr9.vercel.app',
+    // add `live` back when the app is online again: https://social-events-portalfrontend-kucmphkr9.vercel.app
     github: 'https://github.com/AV1004/Social_Events_Portal',
     images: ['/projects/socialEvents.webp'],
     featured: false,

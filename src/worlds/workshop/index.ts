@@ -17,14 +17,14 @@ interface Isle { x: number; y: number; z: number; r: number }
 const by = (id: string): Project => projects.find((p) => p.id === id)!;
 const spoken = (p: Project) => `${p.title}: ${p.description} Built with ${p.tech.join(', ')}.`;
 
-/** A project's sign: title and tagline, with Live / GitHub plates. */
+/** A project's sign: title and tagline, with a plate for each link it has. */
 function projectSign(k: Kit, p: Project, w: number): THREE.Group {
   const g = k.G();
   const h = w * 0.3, plates = [p.live && ['Live', p.live], p.github && ['GitHub', p.github]].filter((x): x is [string, string] => !!x);
   const s = k.sign([p.title, p.tagline], w, h, { size: 62, pw: 700, post: 0.62 }, g);
-  k.tappable(s, `${p.title}: ${p.live ? 'open the live site' : 'open the code'}`, p.live ?? p.github);
+  if (plates.length) k.tappable(s, `${p.title}: ${p.live ? 'open the live site' : 'open the code'}`, p.live ?? p.github);
   plates.forEach(([label, href], i) => {
-    const pl = k.sign(label, w * 0.42, 0.2, { size: 74, pw: 300, bg: i ? '#2b3236' : '#2b8a7e', fg: '#ffffff', frame: 0x4a5257 }, g);
+    const pl = k.sign(label, w * 0.42, 0.2, { size: 74, pw: 300, bg: label === 'GitHub' ? '#2b3236' : '#2b8a7e', fg: '#ffffff', frame: 0x4a5257 }, g);
     pl.position.set(plates.length > 1 ? (i - 0.5) * w * 0.48 : 0, 0.36, 0.02);
     k.tappable(pl, `${p.title}: ${label}`, href);
   });

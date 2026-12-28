@@ -75,7 +75,9 @@ const expHtml = experience
   )
   .join('');
 
-const resumeProjects = projects.filter((p) => p.kind === 'personal' && p.featured && p.id !== 'cherry-fields');
+// One page: the site itself is the "Portfolio" link in the header, so it isn't listed again.
+const notListed = ['cherry-fields', 'heliosphere'];
+const resumeProjects = projects.filter((p) => p.kind === 'personal' && p.featured && !notListed.includes(p.id));
 const projHtml = resumeProjects
   .map(
     (p) => `
@@ -138,7 +140,7 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 
   <h2>EDUCATION</h2>
   ${education
-    .map((ed) => `<div class="row"><strong>${esc(ed.degree)}</strong><span>${esc(ed.institution)}</span></div>`)
+    .map((ed) => `<div class="row"><strong>${esc(ed.degree)}</strong><span>${esc(ed.institution)}, ${esc(ed.year)}</span></div>`)
     .join('')}
 </body></html>`;
 

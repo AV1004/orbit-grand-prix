@@ -1,6 +1,7 @@
 # Checklist: things only you can do or confirm
 
 - [ ] **Rename the GitHub repo** to `heliosphere` (*Settings → General → Repository name*), then update the repo link of the Heliosphere project in `portfolio.ts`. GitHub redirects the old address.
+- [ ] **Live links.** EcomSphere, DesignSchema, XYZ Banking (UPI Banking) and React Events have no Live button for now. When an app is online again, put its `live` line back in `portfolio.ts` (the old address is in a comment there), then run `npm run resume`.
 - [ ] **Real devices.** Try it on your phone and laptop. Add `?debug` to the address to see the frame rate.
 - [ ] **Share preview.** Paste the address into LinkedIn's Post Inspector or WhatsApp.
 
