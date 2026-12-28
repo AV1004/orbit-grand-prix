@@ -58,6 +58,11 @@ export default async function build(k: Kit): Promise<WorldDef> {
     W.atN(g, n.clone().multiplyScalar(H), n, v); if (new V3().crossVectors(n, v).dot(u) < 0) g.scale.x = -1;
   }
 
+  // tap a landmark: it jumps to life and throws a few sparks in its own colour
+  const spark = k.burst(W.g, { cols: [0x4fe3ff, 0xffffff], n: 18, up: 1.1, wide: 0.8, size: 0.04 });
+  const alive = (g: THREE.Object3D, o: THREE.Object3D, name: string, col: number, y: number, size: [number, number, number]) => {
+    k.surprise(k.spot(g, ...size, 0, y, 0), name, 1.8, (p) => { o.userData.kick = Math.sin(p * Math.PI); spark(p); }, { start: () => { spark.place(g, 0, y, 0); spark.paint([col, 0xffffff, 0x4fe3ff]); }, glint: [size[0] * 0.4, size[1] * 0.4, size[2] * 0.5], size: 1.2 });
+  };
   const spin: THREE.Group[] = [], clouds: { g: THREE.Group; p0: V3; n: V3; i: number }[] = [], msgs: { o: THREE.Mesh; k: number }[] = [], steams: ((dt: number) => void)[] = [];
   const plate = (g: THREE.Object3D, name: string, col: number, z: number, y = 0.12, w = 1.25) => { const s = sign(name, w, 0.27, { size: 64, bg: '#111821', fg: new THREE.Color(col).getHSL({ h: 0, s: 0, l: 0 }).l < 0.42 ? css(new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.6).getHex()) : css(col), pw: 460, frame: 0x1d242c }, g); s.position.set(0, y, z); return s; };
   /** One building per skill; a few get their own silhouette. */
@@ -68,7 +73,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
         const t = k.tower2(col, 1.7, { w: 0.75, d: 0.75 }); g.add(t);
         const at = dyn(G(g)); at.position.y = 2.15; Sp(0.07, col, 0, 0, 0, at, 1);
         for (let j = 0; j < 3; j++) { const r = k.To(0.3, 0.018, NEON, at, 4, 32); r.scale.y = 0.35; r.rotation.z = (j * Math.PI) / 3; }
-        spin.push(at); break;
+        spin.push(at); alive(g, at, `Spin the ${name} atom`, col, 2.15, [0.9, 0.9, 0.8]); break;
       }
       case 'Three.js': { for (let j = 0; j < 3; j++) { const c = k.mesh(new THREE.TetrahedronGeometry(0.42 - j * 0.08), col, g); c.position.y = 0.35 + j * 0.45; c.rotation.set(0.6, j, 0.6); } break; }
       case 'Node.js': for (const x of [-0.3, 0.35]) { Cy(0.24, 0.36, 0.9, 0x5fa04e, x, 0, -0.1, g, 14); Cy(0.28, 0.24, 0.22, 0x5fa04e, x, 0.9, -0.1, g, 14); steams.push(k.smoke(dyn(G(g)), x, 1.15, -0.1, 0xeef3f0, 1.1)); } break;
@@ -83,12 +88,12 @@ export default async function build(k: Kit): Promise<WorldDef> {
       }
       case 'Docker': B(1.2, 0.3, 0.55, 0x1d63ed, 0, 0, 0, g); for (let j = 0; j < 6; j++) B(0.3, 0.22, 0.28, [0x2496ed, 0x0db7ed, 0x4aa8ff][j % 3]!, -0.36 + (j % 3) * 0.34, 0.3 + Math.floor(j / 3) * 0.23, 0, g); break;
       case 'Vercel': { const p = k.mesh(new THREE.ConeGeometry(0.62, 1.1, 3), 0x23272b, g); p.position.y = 0.55; B(0.3, 0.02, 0.3, NEON, 0, 1.12, 0, g); break; }
-      case 'Gemini': Cy(0.14, 0.5, 3, 0xdfe5ec, 0, 0, 0, g, 10); Cy(0.42, 0.42, 0.16, 0xbfc8d2, 0, 0.9, 0, g, 10); Cy(0.34, 0.34, 0.16, 0xbfc8d2, 0, 1.8, 0, g, 10); { const o = dyn(G(g)); o.position.y = 3.35; Sp(0.36, NEON, 0, 0, 0, o, 2); o.userData.orb = true; spin.push(o); } break;
+      case 'Gemini': Cy(0.14, 0.5, 3, 0xdfe5ec, 0, 0, 0, g, 10); Cy(0.42, 0.42, 0.16, 0xbfc8d2, 0, 0.9, 0, g, 10); Cy(0.34, 0.34, 0.16, 0xbfc8d2, 0, 1.8, 0, g, 10); { const o = dyn(G(g)); o.position.y = 3.35; Sp(0.36, NEON, 0, 0, 0, o, 2); o.userData.orb = true; spin.push(o); alive(g, o, `Light up ${name}`, 0x9ff0ff, 3.35, [1, 1, 1]); } break;
       default:
         if (AWS.has(name)) {
           const c = dyn(G()); for (const [x, y, r] of [[0, 0, 0.34], [0.3, 0.02, 0.24], [-0.3, 0.02, 0.24], [0.1, 0.18, 0.24]] as const) Sp(r, 0xf4f1e8, x, y, 0, c, 1);
           B(0.62, 0.2, 0.5, 0x3a3f4a, 0, 0, 0, g); Cy(0.03, 0.03, 0.8, 0xff9900, 0, 0.2, 0, g, 6); Cy(0.12, 0.12, 0.05, NEON, 0, 0.2, 0, g, 12);
-          c.position.y = 1.35; g.add(c); clouds.push({ g: c, p0: c.position.clone(), n: new V3(0, 1, 0), i });
+          c.position.y = 1.35; g.add(c); alive(g, c, `Lift the ${name} cloud`, 0xff9900, 1.4, [1.1, 0.7, 0.8]); clouds.push({ g: c, p0: c.position.clone(), n: new V3(0, 1, 0), i });
         } else g.add(k.tower2(col, h, { w: 0.72, d: 0.72, ant: i % 3 === 0 }));
     }
     plate(g, name, AWS.has(name) ? 0xff9900 : col, name === 'RabbitMQ' ? 0.26 : 0.44, 0.1, f === 'right' && name.length > 18 ? 1.5 : 1.25);
@@ -133,9 +138,9 @@ export default async function build(k: Kit): Promise<WorldDef> {
   npcP(k, W, [P(3.4, -0.3, H, { n: N.front }), P(0.4, -0.3, H, { n: N.front })], { look: { top: 0xdcaa3e } });
   npcP(k, W, [P(H, -0.3, 3, { n: N.right }), P(H, -0.3, -3, { n: N.right })], { look: { top: 0x5a9a5a } });
   k.onUpdate((dt, t) => {
-    for (const a of spin) { if (a.userData.orb) a.scale.setScalar(1 + Math.sin(t * 2.5) * 0.12); else a.rotation.y = t; }
+    for (const a of spin) { const kick = (a.userData.kick as number | undefined) ?? 0; if (a.userData.orb) a.scale.setScalar(1 + Math.sin(t * 2.5) * 0.12 + kick * 0.7); else { a.userData.turn = ((a.userData.turn as number | undefined) ?? 0) + dt * (1 + kick * 12); a.rotation.y = a.userData.turn as number; a.scale.setScalar(1 + kick * 0.4); } }
     for (const f of steams) f(dt);
-    for (const c of clouds) c.g.position.copy(c.p0).addScaledVector(c.n, Math.sin(t * 0.8 + c.i) * 0.08);
+    for (const c of clouds) c.g.position.copy(c.p0).addScaledVector(c.n, Math.sin(t * 0.8 + c.i) * 0.08 + ((c.g.userData.kick as number | undefined) ?? 0) * 0.45);
     for (const m of msgs) { m.k = (m.k + dt * 0.18) % 1; m.o.position.x = -0.6 + m.k * 1.2; }
     for (const q of trains) { q.k += dt * 0.12; if (q.k > 1) { q.k = 0; q.e = (q.e + 1) % EDGES.length; } const [a, b] = EDGES[q.e]!; q.g.position.copy(a).lerp(b, q.k); q.g.lookAt(W.g.localToWorld(b.clone())); }
     for (const s of sats) { s.a += dt * 0.12; s.g.position.set(Math.cos(s.a) * 9, Math.sin(s.a * 1.3 + s.t) * 5, Math.sin(s.a) * 9); s.g.rotation.y = -s.a; }

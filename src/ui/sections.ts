@@ -53,7 +53,7 @@ export function aboutHTML(): string {
       <div>
         <p class="eyebrow">${esc(profile.role)} · ${esc(profile.location)}</p>
         ${profile.bio.map((p) => `<p>${esc(p)}</p>`).join('')}
-        <p class="about-edu"><b>Education:</b> ${education.map((e) => `${esc(e.degree)}, ${esc(e.institution)}`).join('; ')}</p>
+        <p class="about-edu"><b>Education:</b> ${education.map((e) => `${esc(e.degree)}, ${esc(e.institution)}, ${esc(e.year)}`).join('; ')}</p>
         <p class="row-links">${ext(asset(contact.resume), 'Download resume (PDF)', 'btn btn-primary')} ${ext(contact.github, 'GitHub')} ${ext(contact.linkedin, 'LinkedIn')}</p>
       </div>
     </div>`;

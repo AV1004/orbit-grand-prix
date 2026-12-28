@@ -48,7 +48,7 @@ export class Mirror {
 
   /** Everything tappable in the current world, as links and buttons. */
   setLinks(ls: MirrorLink[]): void {
-    this.links.replaceChildren(...ls.map((l) => {
+    this.links.replaceChildren(...ls.filter((l, i) => ls.findIndex((m) => m.label === l.label) === i).map((l) => {
       if (l.href) {
         const a = document.createElement('a');
         a.href = l.href; a.textContent = l.label; a.target = '_blank'; a.rel = 'noopener noreferrer';

@@ -10,6 +10,7 @@
  * The 3D world is lazy-loaded, so three.js is never downloaded in 2D mode.
  */
 import './style.css';
+import { followed, visit } from './utils/stats.ts';
 
 type Mode = '2d' | '3d';
 interface WorldHandle { dispose(): void }
@@ -80,6 +81,7 @@ function to2D(remember: boolean, why?: string): void {
   world = null;
   app.replaceChildren();
   setMode('2d', remember);
+  visit('/simple');
   window.scrollTo(0, 0);
   if (why) notice(`Showing the simple version because ${why}.${webgl ? ' You can still try the 3D world with the button above.' : ''}`);
 }
@@ -109,6 +111,8 @@ async function to3D(remember: boolean): Promise<void> {
 const SAMOSA_LINES = ['Crispy, hot, gone in two bites.', 'One more? Always one more.', 'Best with green chutney and a cup of chai.'];
 let samosas = 0;
 recruiter?.addEventListener('click', (e) => {
+  const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
+  if (link && !link.hash) followed(link.protocol === 'mailto:' ? 'email' : link.protocol === 'tel:' ? 'phone' : link.pathname.endsWith('.pdf') ? 'resume' : link.hostname.replace(/^www\.|\.vercel\.app$/g, '') + (link.hostname === 'github.com' ? link.pathname.replace(/^\/[^/]*/, '') : ''));
   const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
   if (!btn) return;
   const action = btn.dataset.action;

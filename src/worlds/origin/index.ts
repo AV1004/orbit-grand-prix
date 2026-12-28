@@ -9,7 +9,7 @@ import { holdItem } from '../../characters/anime.ts';
 import { rigOf } from '../../characters/rig.ts';
 import type { Phase } from '../../engine/camera.ts';
 import { LAMPM, WINM } from '../../engine/core.ts';
-import { D2R, V3, angDeg, fbm, lonD, toonMat, unit, type Kit } from '../../engine/kit.ts';
+import { D2R, V3, angDeg, clamp, fbm, lerp, lonD, toonMat, unit, type Kit } from '../../engine/kit.ts';
 import { loadModels, type ModelName } from '../../engine/models.ts';
 import { BUILDING } from '../../engine/palette.ts';
 import type { WorldDef } from '../../engine/runner.ts';
@@ -138,6 +138,20 @@ export default async function build(k: Kit): Promise<WorldDef> {
   // the chai tapri
   const tg = G();
   tg.add(MODELS.tapri.clone(true));
+  // tap the stall and the kettle fills all five glasses
+  {
+    const pot = dyn(tg.getObjectByName('kettle')!), p0 = pot.position.clone(), r0 = pot.rotation.z;
+    const flow = dyn(Cy(0.008, 0.012, 1, 0xb9733c, 0, 0, -0.12, tg, 6)); flow.visible = false;
+    const ease = (t: number) => { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); };
+    k.surprise(k.spot(tg, 0.95, 0.62, 0.5, 0, 0.8, 0), 'Pour the chai', 5, (p) => {
+      const out = ease(p / 0.14) * (1 - ease((p - 0.86) / 0.14)), x = -0.115 + ease((p - 0.18) / 0.62) * 0.36, tilt = ease((p - 0.12) / 0.06) * (1 - ease((p - 0.8) / 0.05));
+      pot.position.set(lerp(p0.x, x, out), p0.y + out * 0.2, lerp(p0.z, -0.12, out));
+      pot.rotation.z = r0 - tilt * 0.62;
+      flow.visible = tilt > 0.9;
+      flow.position.set(x + 0.135, 0.735, -0.12);
+      flow.scale.y = 0.2;
+    }, { glint: [0.42, -0.02, 0.2], size: 0.8 });
+  }
   { const s = sign(['ચા', 'Chai'], 0.5, 0.24, { size: 80, fg: '#c4564a', pw: 300 }, tg); s.position.set(0, 0.96, 0.34); }
   for (let i = 0; i < 6; i++) Sp(0.025, LAMPM, -0.45 + i * 0.18, 1.14 - Math.sin((i / 5) * Math.PI) * 0.06, 0.32, tg, 1);
   k.glow(tg, 0.45, 0, 0.03, 0.4);
@@ -148,6 +162,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   await breathe();
   // chabutro plaza
   const birds: THREE.Object3D[] = [];
+  let flock = 0;
   {
     const g = G();
     Cy(0.42, 0.48, 0.14, 0xe7dfcf, 0, 0, 0, g, 10); Cy(0.08, 0.11, 1.45, 0xf0e8d8, 0, 0.14, 0, g, 10); B(0.42, 0.28, 0.42, 0xf0e8d8, 0, 1.59, 0, g); Co(0.38, 0.32, 0xc4564a, 0, 1.87, 0, g, 4);
@@ -155,6 +170,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     const bg = dyn(G(g));
     for (let i = 0; i < 7; i++) { const b = Sp(0.04, 0x9aa3ad, 0, 0, 0, bg, 1); b.userData.a = i; birds.push(b); }
     W.put(g, 26, 34);
+    k.surprise(k.spot(g, 0.9, 1.4, 0.9, 0, 1.6, 0), 'Let the pigeons fly', 3.2, (p) => { flock = Math.sin(p * Math.PI); }, { glint: [0.3, 0.75, 0.2] });
   }
   W.put(tree('neem', 1.2), 29.6, 30); W.put(tree('neem', 1), 22.4, 38.5);
   k.lamp(W, 23.5, 30.5, [26, 34], true);
@@ -177,7 +193,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   }
   await breathe();
   // kites
-  const kites: { g: THREE.Group; km: THREE.Mesh; line: THREE.Line; p0: THREE.Vector3; i: number }[] = [];
+  const kites: { g: THREE.Group; km: THREE.Mesh; line: THREE.Line; p0: THREE.Vector3; i: number; dive: number }[] = [];
   const shape = new THREE.Shape(); shape.moveTo(0, 0.22); shape.lineTo(0.16, 0); shape.lineTo(0, -0.22); shape.lineTo(-0.16, 0); shape.closePath();
   for (let i = 0; i < 12; i++) {
     const lat = -8 + i * 5, lon = i < 7 ? -56 + i * 14 : RIV - 8 + (i % 3) * 7, h = 3 + (i % 4) * 0.6;
@@ -186,7 +202,9 @@ export default async function build(k: Kit): Promise<WorldDef> {
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([W.surf(lat, lon, 1.4), g.position.clone()]), new THREE.LineBasicMaterial({ color: 0xe9e4d4 }));
     line.frustumCulled = false;
     W.g.add(line); k.nopass(line);
-    kites.push({ g, km, line, p0: g.position.clone(), i });
+    const q = { g, km, line, p0: g.position.clone(), i, dive: 0 };
+    kites.push(q);
+    k.surprise(g, 'Make a kite dive', 2.6, (p) => { q.dive = p; }, { pad: 0.35, glint: i % 3 ? undefined : [0.2, 0.2, 0.02] });
   }
   W.grass(1800);
   k.clouds(W, 7, 4.5);
@@ -228,7 +246,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     const glass = k.mesh(half(0.6), toonMat({ color: 0x8fd0d4, transparent: true, opacity: 0.75 }), g); glass.position.set(0, 0.9, 0); glass.scale.y = 0.6;
     Cy(0.92, 0.92, 0.08, TEAL, 0, 0, 0, g, 24);
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; B(0.12, 0.16, 0.02, WINM, Math.sin(a) * 0.86, 0.25, Math.cos(a) * 0.86, g).rotation.y = a; }
-    const s = sign(['GTU · Moon Campus', 'B.E. Computer Engineering'], 1.4, 0.34, { size: 56, pw: 620, post: 0.5 }, g);
+    const s = sign(['GTU · Moon Campus', `B.E. Computer Engineering · ${education[0]!.year}`], 1.4, 0.34, { size: 56, pw: 620, post: 0.5 }, g);
     s.position.set(0, 0, 1.15);
     MOON.put(g, 22, 0, { face: [0, 0] });
   }
@@ -260,10 +278,12 @@ export default async function build(k: Kit): Promise<WorldDef> {
   k.onUpdate((dt, t) => {
     if (moonSpin) pivot.rotation.y += dt * 0.035;
     steam(dt);
-    for (const b of birds) { const a = t * 1.3 + (b.userData.a as number); b.position.set(Math.cos(a) * 0.42, 2.15 + Math.sin(a * 2) * 0.08, Math.sin(a) * 0.42); }
+    for (const b of birds) { const a = t * 1.3 + (b.userData.a as number); const r = 0.42 + flock * 1.1; b.position.set(Math.cos(a) * r, 2.15 + Math.sin(a * 2) * 0.08 + flock * (0.7 + Math.sin(a * 3) * 0.35), Math.sin(a) * r); b.scale.set(1 + flock, flock > 0.05 ? 0.5 + Math.abs(Math.sin(t * 14 + a)) * 1.2 : 1, 1 + flock); }
     for (const q of kites) {
       q.g.position.copy(q.p0).add(new V3(Math.sin(t * 0.9 + q.i) * 0.12, Math.cos(t * 1.1 + q.i) * 0.08, Math.sin(t * 0.7 + q.i * 2) * 0.1));
-      q.km.rotation.z = Math.sin(t * 1.3 + q.i) * 0.35;
+      // a dive: down along its string, once round, and back up
+      if (q.dive) q.g.position.multiplyScalar(1 - Math.sin(q.dive * Math.PI) ** 2 * 0.16);
+      q.km.rotation.z = Math.sin(t * 1.3 + q.i) * 0.35 + q.dive * Math.PI * 4;
       const a = q.line.geometry.attributes.position!;
       a.setXYZ(1, q.g.position.x, q.g.position.y, q.g.position.z);
       a.needsUpdate = true;
@@ -280,7 +300,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     { who: hero, cam: { yaw: -40 }, sr: `Chai at the tapri on the corner. ${profile.bio[2]}`, on: () => { reset(); hero.place(L(20, 0.2)); hero.go([L(39, 0.1)], () => { hero.face = W.surf(lane(42), 42).normalize(); rigOf(hero.p).cup = true; cup.visible = true; }); } },
     { who: hero, sr: 'Up the side lane to the plaza: the chabutro bird tower, pigeons, and kids running around.', on: () => { reset(); hero.place(L(39, 0.1)); hero.go([L(34, 1), ll(5, side(5)), ll(22, side(22))], () => { hero.face = unit(26, 34); }); } },
     { who: hero, cam: { yaw: 25 }, sr: 'The Sabarmati riverfront: railings, lamps, the bridge and kites over the water.', on: () => { reset(); hero.place(ll(22, side(22))); hero.go([ll(26, 39), ll(26, RIV - 8)], () => { hero.face = unit(26, RIV); }); } },
-    { space: true, W: MOON, at: [24, -4], dist: 3.2, sr: `The Academy moon. ${edu.degree}, ${edu.institution}.`, on: () => { reset(); moonSpin = false; grad.place(ll(8.6, 0), unit(0, 0)); } },
+    { space: true, W: MOON, at: [24, -4], dist: 3.2, sr: `The Academy moon. ${edu.degree}, ${edu.institution}, ${edu.year}.`, on: () => { reset(); moonSpin = false; grad.place(ll(8.6, 0), unit(0, 0)); } },
     {
       who: grad, cam: { yaw: 150, back: 1.9, up: 0.75 }, sr: 'He walks out of the Moon Campus in his graduation cap, past the résumé locker, and plants his flag.',
       on: () => { reset(); moonSpin = false; rigOf(grad.p).wave = false; grad.place(ll(8.6, 0), unit(7, -9)); grad.go([ll(7, -9, 1.2, 0, unit(10, -14)), ll(3, 8)], () => { grad.face = unit(5, 20); rigOf(grad.p).wave = true; }); },

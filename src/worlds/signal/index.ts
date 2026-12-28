@@ -27,6 +27,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   await breathe();
   // the dish
   const dish = dyn(G()), beamM = k.basic(0x9ff0ff, { transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  let shout = 0;
   const rings: { o: THREE.Mesh; m: THREE.MeshBasicMaterial; k: number }[] = [];
   {
     const g = k.nocol(G()); Cy(0.18, 0.3, 1.6, 0xdfe3ea, 0, 0, 0, g, 10); B(0.8, 0.25, 0.8, 0xbfc5cf, 0, 0, 0, g); B(0.18, 0.4, 0.05, 0x3a3f4a, 0, 0.3, 0.26, g); dish.position.y = 1.75; g.add(dish);
@@ -35,6 +36,8 @@ export default async function build(k: Kit): Promise<WorldDef> {
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.12, 22, 16, 1, true), beamM); beam.position.y = 12; dish.add(beam); k.nopass(beam);
     for (let i = 0; i < 4; i++) { const m = k.basic(0x9ff0ff, { transparent: true, opacity: 0, depthWrite: false }), o = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.03, 4, 32), m); o.rotation.x = Math.PI / 2; dish.add(o); k.nopass(o); rings.push({ o, m, k: i / 4 }); }
     W.put(g, 13, -16, { face: [0, -16] });
+    const ping = k.burst(dish, { cols: [0x9ff0ff, 0xffffff, 0xc9b8ff], n: 26, up: 2.6, wide: 1.4, fall: 0.5, size: 0.05 }); ping.o.position.y = 1.1;
+    k.surprise(k.spot(g, 1.6, 0.9, 1.6, 0, 2.4, 0), 'Send a signal', 2.6, (p) => { shout = Math.sin(p * Math.PI); ping(p); }, { glint: [0.7, -0.1, 0.9], size: 1.4 });
   }
   await breathe();
   // the contact wall
@@ -62,6 +65,8 @@ export default async function build(k: Kit): Promise<WorldDef> {
   const blinks = ([[15, 20], [17, -2], [6, -28]] as const).map(([a, b], i) => { const g = k.nocol(G()), h = 1.7 + i * 0.3; Cy(0.03, 0.045, h, 0x9aa0aa, 0, 0, 0, g, 6); B(0.4, 0.03, 0.03, 0x9aa0aa, 0, h * 0.7, 0, g); B(0.28, 0.03, 0.03, 0x9aa0aa, 0, h * 0.82, 0, g); const l = dyn(Sp(0.06, k.basic(0xff4a4a), 0, h + 0.05, 0, g, 1)); W.put(g, a, b); return l; });
   for (const [a, b] of [[3, -7], [3, -3], [5, 24]] as const) { const g = G(); B(0.05, 0.4, 0.05, 0x9aa0aa, 0, 0, 0, g); const p = B(0.6, 0.03, 0.4, 0x2f4a6a, 0, 0.4, 0, g); p.rotation.x = 0.5; W.put(g, a + 8, b * 1.2, { face: [0, b] }); }
   const rover = dyn(G()); B(0.5, 0.16, 0.34, 0xdfe3ea, 0, 0.1, 0, rover); B(0.16, 0.16, 0.16, 0xdcaa3e, 0.12, 0.26, 0, rover); B(0.3, 0.02, 0.3, 0x2f4a6a, -0.1, 0.3, 0, rover); for (const [x, z] of [[-0.18, 0.18], [0.18, 0.18], [-0.18, -0.18], [0.18, -0.18]] as const) { const w = Cy(0.07, 0.07, 0.05, 0x333333, x, 0, z, rover, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.07; } W.g.add(rover);
+  let hop = 0;
+  k.surprise(rover, 'Make the rover hop', 1.6, (p) => { hop = p; }, { pad: 0.35, glint: [0.2, 0.5, 0.1] });
   for (let i = 0; i < 40; i++) { const la = -70 + rnd() * 140, lo = -180 + rnd() * 360; if (la > -4 && la < 20 && Math.abs(lo) < 34) continue; const g = G(); Sp(0.15 + rnd() * 0.35, pick([0x6f6a7c, 0x8d889c, 0x5f5a6c]), 0, 0.05, 0, g, 0); W.put(g, la, lo); }
   await breathe();
   // the comet tail: one instanced draw
@@ -78,14 +83,15 @@ export default async function build(k: Kit): Promise<WorldDef> {
   k.onUpdate((dt, t) => {
     const e = 1 - Math.exp(-dt * 3);
     dish.rotation.y = firing ? lerp(dish.rotation.y, 0, e) : Math.sin(t * 0.3) * 0.6;
-    dish.rotation.x = lerp(dish.rotation.x, firing ? -0.2 : 0.35, e);
+    dish.rotation.x = lerp(dish.rotation.x, shout ? 0.75 : firing ? -0.2 : 0.35, e);
     fire = lerp(fire, firing ? 1 : 0, e * 0.8);
-    beamM.opacity = fire * (0.3 + Math.sin(t * 8) * 0.05);
-    for (const r of rings) { r.k = (r.k + dt * 0.35) % 1; r.o.position.y = 1.2 + r.k * 12; r.o.scale.setScalar(1 + r.k * 1.5); r.m.opacity = fire * (1 - r.k); }
+    const glow = Math.min(1, fire + shout);
+    beamM.opacity = glow * (0.3 + Math.sin(t * 8) * 0.05 + shout * 0.3);
+    for (const r of rings) { r.k = (r.k + dt * 0.35 * (1 + shout * 1.5)) % 1; r.o.position.y = 1.2 + r.k * 12; r.o.scale.setScalar(1 + r.k * 1.5); r.m.opacity = glow * (1 - r.k); }
     blinks.forEach((b, i) => { b.visible = Math.sin(t * 3 + i * 2) > 0; });
     rl = (rl + dt * 8) % 360;
     const at = (l: number) => unit(-12 + Math.sin(l * D2R * 3) * 3, l), n = at(rl);
-    rover.position.copy(n).multiplyScalar(6); W.orient(rover, n, at(rl + 3)); rover.rotateY(-Math.PI / 2);
+    rover.position.copy(n).multiplyScalar(6); W.orient(rover, n, at(rl + 3)); rover.rotateY(-Math.PI / 2 + hop * Math.PI * 2); rover.position.addScaledVector(n, Math.sin(hop * Math.PI) * 0.7);
     bits.forEach((b, i) => { b.k = (b.k + dt * 0.08) % 1; tv.copy(TD).multiplyScalar(5 + b.k * 30).addScaledVector(b.o, 0.3 + b.k * 1.4); tail.setMatrixAt(i, m4.compose(tv, q0, sv.setScalar(b.s * Math.sin(Math.min(1, b.k * 6) * 1.57) * (1 - b.k) * 2.2))); });
     tail.instanceMatrix.needsUpdate = true;
   });

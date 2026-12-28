@@ -65,7 +65,9 @@ export default async function build(k: Kit): Promise<WorldDef> {
   for (const [x, z, c] of [[1.9, 4.6, 0xd8343f], [2.55, 4.9, 0x3f6fb8], [2.45, 4.1, 0xdcaa3e]] as const) { Cy(0.32, 0.32, 0.12, 0x1d1530, x, 0, z, W.g, 20); Cy(0.26, 0.26, 0.1, c, x, 0.12, z, W.g, 20); }
   const car = (c: number) => { const g = k.nocol(G()); B(0.46, 0.16, 0.8, c, 0, 0.07, 0, g); B(0.38, 0.16, 0.42, 0x2f3d48, 0, 0.23, -0.05, g); B(0.36, 0.03, 0.36, c, 0, 0.38, -0.05, g); for (const x of [-0.16, 0.16]) { B(0.07, 0.05, 0.02, LAMPM, x, 0.13, 0.4, g); B(0.07, 0.04, 0.02, k.neon(0xff4a4a), x, 0.13, -0.4, g); } for (const [x, z] of [[-0.2, 0.26], [0.2, 0.26], [-0.2, -0.26], [0.2, -0.26]] as const) { const w = Cy(0.08, 0.08, 0.05, 0x111111, x, 0, z, g, 10); w.rotation.z = Math.PI / 2; w.position.y = 0.08; } return g; };
   ([[-1.2, 3.4, 0xc4564a], [-0.6, 3.4, 0x4f9c95], [0.6, 3.4, 0xdcaa3e], [1.2, 3.4, 0x8fb0c4]] as const).forEach(([x, z, c]) => W.at(car(c), x, 0, z, 180));
-  { const g = k.nocol(G()); for (let i = 0; i < 6; i++) B(0.12, 0.6, 0.5, i % 2 ? 0xf2efe6 : 0xc4564a, -0.3 + i * 0.12, 0, 0, g); B(0.8, 0.05, 0.6, 0xdcaa3e, 0, 0.6, 0, g); for (let i = 0; i < 14; i++) Sp(0.06, 0xfff4cf, (rnd() - 0.5) * 0.5, 0.7 + rnd() * 0.12, (rnd() - 0.5) * 0.35, g, 0); const s = sign('Popcorn', 0.6, 0.18, { size: 70, fg: '#c4564a', pw: 320 }, g); s.position.set(0, 0.28, 0.27); W.at(g, 2.4, 0, 2.7, 0); }
+  { const g = k.nocol(G()); for (let i = 0; i < 6; i++) B(0.12, 0.6, 0.5, i % 2 ? 0xf2efe6 : 0xc4564a, -0.3 + i * 0.12, 0, 0, g); B(0.8, 0.05, 0.6, 0xdcaa3e, 0, 0.6, 0, g); for (let i = 0; i < 14; i++) Sp(0.06, 0xfff4cf, (rnd() - 0.5) * 0.5, 0.7 + rnd() * 0.12, (rnd() - 0.5) * 0.35, g, 0); const s = sign('Popcorn', 0.6, 0.18, { size: 70, fg: '#c4564a', pw: 320 }, g); s.position.set(0, 0.28, 0.27); W.at(g, 2.4, 0, 2.7, 0);
+    const pop = k.burst(g, { cols: [0xfff4cf, 0xffffff, 0xffe28a], n: 30, up: 0.95, wide: 0.7, size: 0.05 }); pop.o.position.set(0, 0.72, 0);
+    k.surprise(g, 'Pop the popcorn', 2, pop, { pad: 0.15, glint: [0.35, 0.85, 0.35] }); }
   for (const [x, z] of [[-2.8, 2.6], [2.85, 5.4]] as const) { const g = k.lampPost(true); W.at(g, x, 0, z, x > 0 ? 180 : 0); }
   await breathe();
   // glass lift
@@ -74,11 +76,13 @@ export default async function build(k: Kit): Promise<WorldDef> {
   await breathe();
   // arcade hall on the roof
   { const g = G(); B(4.6, 1.5, 0.9, 0x3a2a5a, 0, 0, 0, g); B(4.8, 0.1, 1.1, 0x2d2140, 0, 1.5, 0, g); B(4.62, 0.04, 0.92, PINK, 0, 1.38, 0, g); const s = sign('Arcade', 1.6, 0.42, { size: 150, bg: '#140c22', fg: '#ff8ad8', pw: 760, frame: 0x140c22 }, g); s.position.set(0, 1.62, 0.3); for (const x of [-1.9, 1.9]) B(0.5, 0.9, 0.03, LAMPM, x, 0.2, 0.46, g); W.at(g, -0.3, 5.25, -0.7); }
+  const coins = k.burst(W.g, { cols: [0xffd9f3, 0x4fe3ff, 0xffe28a, 0xff8ad8], n: 22, geo: new THREE.BoxGeometry(1, 1, 1), up: 0.8, wide: 0.6, size: 0.04 });
   const spots = games.map((gm, i) => {
     const g = k.nocol(G()), c = [0x5a4a9a, 0x8a3a4a, 0x3a5a8a, 0x3a7a4a][i % 4]!, x = -2 + i * 1.1;
     B(0.6, 0.55, 0.5, c, 0, 0, 0, g); B(0.6, 0.75, 0.3, c, 0, 0.55, -0.1, g); B(0.6, 0.2, 0.44, c, 0, 1.3, -0.03, g); B(0.56, 0.05, 0.24, 0x1d1d24, 0, 0.55, 0.16, g);
     const tex = k.canvasTex(30, 40, (q, w, h) => { q.imageSmoothingEnabled = true; q.drawImage(gameArt[i]!, 0, 0, w, h + 5); }, gm.palette[0]); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.6), new THREE.MeshBasicMaterial({ map: tex })); sc.position.set(0, 0.95, 0.06); g.add(sc);
+    k.surprise(k.spot(g, 0.5, 0.62, 0.1, 0, 0.95, 0.08), `Play ${gm.title}`, 1.6, (p) => { sc.material.color.setScalar(p ? 1 + Math.abs(Math.sin(p * 15)) * 0.9 : 1); coins(p); }, { start: () => coins.place(g, 0, 1, 0.12), glint: [0.24, 0.3, 0.1], size: 0.8 });
     Cy(0.012, 0.012, 0.08, 0x9aa0aa, -0.14, 0.6, 0.18, g, 6); Sp(0.03, 0xd8343f, -0.14, 0.69, 0.18, g, 1); for (const [bx, bc] of [[0.02, 0xdcaa3e], [0.1, 0x3f6fb8], [0.18, 0x4f9c95]] as const) Cy(0.025, 0.025, 0.02, bc, bx, 0.6, 0.18, g, 8);
     const s = sign(gm.title, 0.96, 0.2, { size: 58, bg: '#140c22', fg: '#ffd9f3', pw: 560, frame: 0x140c22 }, g); s.position.set(0, 1.54, 0.08);
     k.glow(g, 0.5, 0, 0.02, 0.45, 0xb8a1ff);

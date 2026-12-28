@@ -72,6 +72,8 @@ export default async function build(k: Kit): Promise<WorldDef> {
     hubPut(g, 2.3, 200);
   }
   await breathe();
+  /** clocks of the bowling lane and the pool table: 0 starts them over */
+  let bT = 0, pT = 0;
   // pool table
   const pool: { o: THREE.Mesh; home: V3; dir: V3 }[] = [];
   let poolCue: THREE.Mesh;
@@ -81,6 +83,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     for (const [x, z] of [[-0.43, -0.23], [0.43, -0.23], [-0.43, 0.23], [0.43, 0.23]] as const) { B(0.06, 0.3, 0.06, 0x2a1d14, x, 0, z, g); Cy(0.035, 0.035, 0.012, 0x111111, x, 0.395, z * 0.98, g, 10); }
     for (let i = 0; i < 10; i++) { const r = i < 1 ? 0 : i < 3 ? 1 : i < 6 ? 2 : 3, c = i - (r * (r + 1)) / 2; pool.push({ o: dyn(Sp(0.022, [0xdcaa3e, 0x3f6fb8, 0xc4564a, 0x8a5a8a, 0x2e8b57, 0x111111][i % 6]!, 0, 0.42, 0, g, 1)), home: new V3(0.1 + r * 0.04, 0.42, (c - r / 2) * 0.046), dir: new V3(rnd() * 0.9 - 0.45, 0, (rnd() - 0.5) * 0.9) }); }
     poolCue = dyn(Sp(0.022, 0xffffff, -0.3, 0.42, 0, g, 1));
+    k.surprise(k.spot(g, 1.1, 0.35, 0.7, 0, 0.45, 0), 'Break the rack', 3, () => undefined, { start: () => { pT = 0.5; }, glint: [0.42, 0.12, 0.2] });
     const s = sign([sports.others[1]!.name], 0.5, 0.18, { size: 80, fg: '#ffffff', bg: '#1f3b5a', pw: 260, post: 0.55 }, g); s.position.set(0, 0, -0.42);
     hubPut(g, 2.2, 262);
   }
@@ -93,6 +96,8 @@ export default async function build(k: Kit): Promise<WorldDef> {
     B(0.44, 0.04, 2, 0xd9b380, 0, 0, 0, g); for (const s of [-1, 1]) B(0.06, 0.08, 2, 0x5a4030, s * 0.25, 0, 0, g); B(0.62, 0.5, 0.06, 0x3a1d4a, 0, 0, -1.02, g);
     for (let r = 0; r < 4; r++) for (let c = 0; c <= r; c++) { const p = dyn(G(g)); Cy(0.018, 0.028, 0.12, 0xffffff, 0, 0, 0, p, 8); Sp(0.022, 0xffffff, 0, 0.14, 0, p, 1); B(0.042, 0.012, 0.042, 0xc4564a, 0, 0.1, 0, p); p.position.set((c - r / 2) * 0.09, 0.04, -0.66 - r * 0.08); pins.push(p); }
     bowl = dyn(Sp(0.06, 0x3f3f9b, 0, 0.1, 0.9, g, 2));
+    const strike = k.burst(g, { cols: [0xffffff, 0xc4564a, 0xdcaa3e, 0x4fe3ff], n: 20, up: 0.8, wide: 0.6, size: 0.03 }); strike.o.position.set(0, 0.15, -0.78);
+    k.surprise(k.spot(g, 0.6, 0.35, 2.2, 0, 0.18, 0), 'Bowl a strike', 3.6, (p) => strike(clamp((p - 0.46) / 0.5, 0, 1) % 1), { start: () => { bT = 0; }, glint: [0.2, 0.2, -0.6] });
     const s = sign([sports.others[2]!.name], 0.8, 0.22, { size: 72, fg: '#ffffff', bg: '#3a1d4a', pw: 400 }, g); s.position.set(0, 0.5, -0.98);
     hubPut(g, 2, 326);
   }
@@ -114,7 +119,8 @@ export default async function build(k: Kit): Promise<WorldDef> {
   const trail = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
   trail.frustumCulled = false; dyn(trail); W.g.add(trail); k.nopass(trail);
   const hist: number[] = [], carWalker = { p: car, W } as unknown as Walker, basis = new THREE.Matrix4();
-  let ca = 0, bT = 0, pT = 0;
+  let ca = 0, boost = 0;
+  k.surprise(car, 'Boost the hover-racer', 3.4, (p) => { boost = Math.sin(Math.min(1, p * 1.05) * Math.PI); }, { pad: 0.5, glint: [0, 0.5, -0.5] });
 
   const HP = (r: number, a: number) => { const p = hp(r, a); return P(p.x, p.y, p.z); };
   const walk = (r: number, a0: number, a1: number) => { const n = Math.max(1, Math.round(Math.abs(a1 - a0) / 15)); return Array.from({ length: n }, (_, i) => HP(r, a0 + ((a1 - a0) * (i + 1)) / n)); };
@@ -122,12 +128,12 @@ export default async function build(k: Kit): Promise<WorldDef> {
   npcP(k, W, [...walk(1.55, 380, 300), ...walk(1.55, 300, 380)], { look: { top: 0xdcaa3e } });
   const hero = walkerP(k.walkers, W, me(k), 1.1);
   k.onUpdate((dt, t) => {
-    ca = (ca + dt * 0.8) % (Math.PI * 2);
+    ca = (ca + dt * 0.8 * (1 + boost * 1.1)) % (Math.PI * 2);
     const n = inN(ca), f = along(ca);
     car.position.copy(onRing(ca, -0.45, 0.1 + Math.sin(t * 6) * 0.02));
     car.quaternion.setFromRotationMatrix(basis.makeBasis(new V3().crossVectors(n, f), n, f));
     hist.unshift(ca); hist.length = Math.min(hist.length, TN);
-    for (let i = 0; i < TN; i++) { const a = hist[Math.min(hist.length - 1, i)]! - 0.075, w = 0.16 * (1 - i / TN), q = onRing(a, -0.45, 0.2); tp.set([q.x, q.y, q.z - w, q.x, q.y, q.z + w], i * 6); }
+    for (let i = 0; i < TN; i++) { const a = hist[Math.min(hist.length - 1, i)]! - 0.075, w = 0.16 * (1 + boost * 0.9) * (1 - i / TN), q = onRing(a, -0.45, 0.2); tp.set([q.x, q.y, q.z - w, q.x, q.y, q.z + w], i * 6); }
     tg.attributes.position!.needsUpdate = true;
     cueBall.position.x = -0.4 + Math.abs(Math.sin(t * 0.8)) * 0.55;
     pT = (pT + dt) % 6;

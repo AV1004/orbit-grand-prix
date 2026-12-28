@@ -26,12 +26,14 @@ export default async function build(k: Kit): Promise<WorldDef> {
   const RP = (r: number, a: number) => { const [x, z] = xz(r, a); return P(x, 0, z); }, F = (r: number, a: number) => { const [x, z] = xz(r, a); return new V3(x, 0, z); };
   const steams: ((dt: number) => void)[] = [];
   const wallM = toonMat({ color: RIM, side: THREE.DoubleSide });
+  const crumbs = k.burst(W.g, { cols: [0xffffff], n: 26, up: 1.2, wide: 1.1, size: 0.055 });
   /** One katori; `x,z` in `make` are local with +z toward the walkway. */
   const katori = (i: number, fill: number, guj: string | null, make: (t: THREE.Group) => void) => {
     const g = k.nocol(G()), a = i * 45, wall = k.mesh(new THREE.CylinderGeometry(1.25, 1.02, 0.5, 32, 1, true), wallM, g); wall.position.y = 0.25;
     const lip = To(1.25, 0.05, RIM, g, 6, 40); lip.rotation.x = Math.PI / 2; lip.position.y = 0.5;
     Cy(1.17, 1.12, 0.3, fill, 0, 0.06, 0, g, 32);
     const t = G(g); t.position.y = 0.36; make(t); at(g, 5.6, a);
+    k.surprise(k.spot(g, 1.2, 0.6, 1.2, 0, 0.75, 0), `Taste: ${favourites.foodDistricts[i]!}`, 1.8, crumbs, { start: () => { crumbs.place(g, 0, 0.7, 0); crumbs.paint([fill, 0xfff6e6, 0xdcaa3e]); }, glint: [0.55, 0.35, 0.4], size: 1.3 });
     const s = sign([favourites.foodDistricts[i]!, ...(guj ? [guj] : [])], 1.15, 0.3, { size: 66, fg: '#c4564a', pw: 600, post: 0.22 }, null); at(s, 4.25, a); 
   };
   katori(0, 0xf2c230, 'ગુજરાતી થાળી', (t) => {
@@ -84,6 +86,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   await breathe();
   // the waffle, and the favourite on top of it
   const heart = dyn(G());
+  let beat = 0;
   {
     B(3.4, 0.22, 3.4, 0xd99a3d, 0, 0, 0, W.g); for (let i = 0; i < 7; i++) for (const r of [0, 1]) B(r ? 0.14 : 3.4, 0.12, r ? 3.4 : 0.14, 0xe2a94f, r ? -1.63 + i * 0.543 : 0, 0.22, r ? 0 : -1.63 + i * 0.543, W.g);
     for (let i = 0; i < 6; i++) B(0.1, 0.16 + (i % 2) * 0.14, 0.05, 0x7a3a14, -1.4 + i * 0.55, 0.16 - (i % 2) * 0.1, 1.71, W.g);
@@ -92,6 +95,8 @@ export default async function build(k: Kit): Promise<WorldDef> {
     { const s = sign([favourites.favouriteFood, 'The favourite'], 1.3, 0.44, { size: 78, fg: '#7a3a14', pw: 560, post: 0.12 }, h); s.position.set(0, 1.24, 0.42); }
     const hs = new THREE.Shape(); hs.moveTo(0, -0.3); hs.bezierCurveTo(-0.5, 0.05, -0.3, 0.4, 0, 0.18); hs.bezierCurveTo(0.3, 0.4, 0.5, 0.05, 0, -0.3);
     const m = new THREE.Mesh(new THREE.ExtrudeGeometry(hs, { depth: 0.1, bevelEnabled: false }), k.basic(0xff5f7a)); m.position.z = -0.05; heart.add(m); heart.position.set(0.1, 2.6, -0.25); W.g.add(heart);
+    const small = new THREE.ShapeGeometry(hs), love = k.burst(W.g, { cols: [0xff5f7a, 0xffa3b3, 0xffffff], n: 20, geo: small, up: 0.9, wide: 1.2, size: 0.3 }); love.o.position.set(0.1, 2.6, -0.25);
+    k.surprise(heart, 'Share the love', 2.4, (p) => { beat = p ? Math.abs(Math.sin(p * Math.PI * 3)) * (1 - p) : 0; love(p); }, { pad: 0.4, glint: [0.28, 0.25, 0.1], size: 1.2 });
   }
   for (let a = 22.5; a < 360; a += 45) { const g = k.nocol(G()); Cy(0.025, 0.035, 1.2, 0x3d4549, 0, 0, 0, g, 6); B(0.1, 0.06, 0.1, LAMPM, 0, 1.2, 0, g); k.glow(g, 0.55, 0, 0.03, 0); if (a % 90 === 22.5) k.pointLight(g, 1.3, 4, 0xffc977, 0, 1.1, 0); at(g, 4.6, a); }
   const spoon = dyn(G()); { const b = Sp(0.5, RIM, 0, 0, 0, spoon, 2); b.scale.set(1, 0.35, 1.4); B(0.18, 0.08, 2.2, RIM, 0, 0, 1.6, spoon); } W.g.add(spoon);
@@ -103,7 +108,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
   const hero = walkerP(k.walkers, W, me(k), 1.35);
   k.onUpdate((dt, t) => {
     for (const f of steams) f(dt);
-    heart.rotation.y = t * 1.2; heart.position.y = 2.62 + Math.sin(t * 2) * 0.08;
+    heart.rotation.y = t * 1.2; heart.scale.setScalar(1 + beat * 0.6); heart.position.y = 2.62 + Math.sin(t * 2) * 0.08;
     spoon.position.set(Math.cos(t * 0.15) * 11, 2.5 + Math.sin(t * 0.3), Math.sin(t * 0.15) * 11); spoon.rotation.set(t * 0.3, t * 0.2, 0);
   });
   const visit = (a0: number, mid: number, a1: number) => () => { hero.place(RP(3.55, a0)); const m = ring(3.55, a0, mid); m[m.length - 1] = { ...m[m.length - 1]!, w: 1.8, f: F(5.6, mid) }; hero.go([...m, ...ring(3.55, mid, a1)], () => { hero.face = F(5.6, a1); }); };

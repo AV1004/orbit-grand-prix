@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { experience, projects, type Experience } from '../../content/portfolio.ts';
 import { rigOf } from '../../characters/rig.ts';
+import { Board, type BoardOpts } from '../../engine/boards.ts';
 import type { Phase } from '../../engine/camera.ts';
 import { LAMPM } from '../../engine/core.ts';
 import { D2R, V3, mat, type Kit } from '../../engine/kit.ts';
@@ -28,6 +29,16 @@ export default async function build(k: Kit): Promise<WorldDef> {
   const F = (r: number, a: number, y: number) => { const [x, z] = xz(r, a); return new V3(x, y, z); };
   const RP = (r: number, a: number, y: number, o: { w?: number; f?: V3 } = {}): PP => { const [x, z] = xz(r, a); return P(x, y, z, o); };
   const ringPut = (obj: THREE.Object3D, r: number, a: number, y: number, face: 'out' | 'in' = 'out') => { const [x, z] = xz(r, a); return W.at(obj, x, y, z, face === 'out' ? 90 - a : 270 - a); };
+
+  /** what each company's stop has to read */
+  const boards: Record<'free' | 'meru' | 'espark', Board[]> = { free: [], meru: [], espark: [] };
+  /** a tower's window bands, lighting up from the ground */
+  const floors = (w: number, d: number, h: number): BoardOpts['lit'] => (add) => { for (let f = 0; f < Math.floor(h / 0.42) - 1; f++) add(w + 0.03, 0.135, d + 0.03, 0, 0.2775 + f * 0.42, 0); };
+  const esparkBoard = (g: THREE.Object3D, i: number, name: string, z: number, lit?: BoardOpts['lit']) => {
+    const b = new Board(k, g, name, espark.groups[i]!.board, { y: 0.62, z, below: 0.27, lit });
+    boards.espark.push(b);
+    k.glint(g, 0.5, 0.66, z + 0.06, () => b.seen);
+  };
 
   await breathe();
   // terraces, core, rock
@@ -59,7 +70,11 @@ export default async function build(k: Kit): Promise<WorldDef> {
 
   await breathe();
   // ---- Freelance & Internship ----
-  { const g = k.building({ w: 1.4, d: 1.1, floors: 2, col: 0xe3cfa5, plants: 3 }); const s = sign([free.company, when(free)], 1.7, 0.44, { size: 58, pw: 760, post: 0.55 }, g); s.position.set(0, 0, 1); ringPut(g, 2.6, 90, 0); }
+  {
+    const g = k.building({ w: 1.4, d: 1.1, floors: 2, col: 0xe3cfa5, plants: 3 }); const s = sign([free.company, when(free)], 1.7, 0.44, { size: 58, pw: 760, post: 0.55 }, g); s.position.set(0, 0, 1); ringPut(g, 2.6, 90, 0);
+    boards.free.push(new Board(k, g, free.company, free.groups[0]!.board, { y: 1.02, z: 0.98, below: 0.47, lit: (add) => { for (let i = 0; i < 3; i++) add(0.21, 0.27, 0.03, (i - 1) * (1.4 / 3), 0.78, 0.55); } }));
+    k.glint(g, 0.75, 1.12, 1.05, () => boards.free[0]!.seen);
+  }
   const prop = (lbl: string, a: number, make: (g: THREE.Group) => void) => { const g = G(); make(g); const s = sign(lbl, 0.9, 0.2, { size: 60, fg: '#3b4a4f', pw: 460, post: 0.35 }, g); s.position.set(0, 0, 0.45); ringPut(g, 3.3, a, 0); };
   prop(title('work-edtech'), 62, (g) => { Cy(0.2, 0.24, 0.36, 0xe9e4d4, 0, 0, 0, g); B(0.42, 0.03, 0.42, 0x1d1d1d, 0, 0.44, 0, g).rotation.y = 0.78; Cy(0.12, 0.13, 0.08, 0x1d1d1d, 0, 0.36, 0, g); B(0.02, 0.16, 0.02, 0xdcaa3e, 0.2, 0.3, 0.05, g); });
   prop(title('work-genai'), 118, (g) => {
@@ -74,7 +89,11 @@ export default async function build(k: Kit): Promise<WorldDef> {
 
   await breathe();
   // ---- Meru Technosoft ----
-  { const g = tower2(0xb7c6d4, 2.4, { w: 1.6, d: 1.1, ant: true }); const s = sign([meru.company, when(meru)], 1.8, 0.44, { size: 56, fg: '#1d3a5a', pw: 780, post: 0.55 }, g); s.position.set(0, 0, 0.9); ringPut(g, 2.2, 30, 3.3); }
+  {
+    const g = tower2(0xb7c6d4, 2.4, { w: 1.6, d: 1.1, ant: true }); const s = sign([meru.company, when(meru)], 1.8, 0.44, { size: 56, fg: '#1d3a5a', pw: 780, post: 0.55 }, g); s.position.set(0, 0, 0.9); ringPut(g, 2.2, 30, 3.3);
+    boards.meru.push(new Board(k, g, meru.company, meru.groups[0]!.board, { y: 1.02, z: 0.88, below: 0.47, lit: floors(1.6, 1.1, 2.4) }));
+    k.glint(g, 0.8, 1.12, 0.96, () => boards.meru[0]!.seen);
+  }
   { const g = G(); for (let i = 0; i < 5; i++) Cy(0.11, 0.11, 0.12 + i * 0.07, 0xdcaa3e, (i - 2) * 0.24, 0, 0, g, 12); B(0.4, 0.07, 0.3, 0x7a3a2a, 0.15, 0, 0.35, g); const s = sign(title('work-fintech'), 1, 0.2, { size: 60, pw: 500, post: 0.4 }, g); s.position.set(0, 0, 0.6); ringPut(g, 2.7, 0, 3.3); }
   {
     const g = G();
@@ -94,19 +113,20 @@ export default async function build(k: Kit): Promise<WorldDef> {
   const eg = tower2(0xeef2f6, 3.6, { w: 1.5, d: 1.2 });
   const beacon = dyn(G(eg)); beacon.position.y = 3.95; Sp(0.18, LAMPM, 0, 0, 0, beacon, 2);
   k.glow(eg, 0.9, 0, 3.7, 0);
-  { const s = sign([espark.company, when(espark)], 1.8, 0.44, { size: 56, fg: '#c4564a', pw: 780, post: 0.55 }, eg); s.position.set(0, 0, 0.95); ringPut(eg, 1.2, 200, 6.6); }
+  { const s = sign([espark.company, when(espark)], 1.8, 0.44, { size: 56, fg: '#c4564a', pw: 780, post: 0.55 }, eg); s.position.set(0, 0, 0.95); ringPut(eg, 1.2, 200, 6.6); k.tappable(eg, espark.company, undefined, () => k.actions.board?.(boards.espark[0]!)); }
   const desk = G();
   B(0.6, 0.04, 0.32, 0x7d5a3c, 0, 0.26, 0, desk);
   for (const [x, z] of [[-0.26, -0.12], [0.26, -0.12], [-0.26, 0.12], [0.26, 0.12]] as const) B(0.035, 0.26, 0.035, 0x5a4030, x, 0, z, desk);
   B(0.3, 0.02, 0.2, 0x9aa0ad, 0, 0.3, 0, desk); { const scr = B(0.3, 0.2, 0.02, LAMPM, 0, 0.32, 0.1, desk); scr.rotation.x = 0.25; B(0.32, 0.22, 0.015, 0x9aa0ad, 0, 0.31, 0.12, desk).rotation.x = 0.25; }
   { const m = Cy(0.035, 0.03, 0.06, 0xb0705a, 0.22, 0.3, 0, desk, 8); m.castShadow = true; }
   ringPut(desk, 2.45, 160, 6.6, 'in');
-  { const g = G(); B(0.9, 0.7, 0.7, 0xf2efe6, 0, 0, 0, g); B(0.36, 0.1, 0.03, 0xc4564a, 0, 0.42, 0.36, g); B(0.1, 0.36, 0.03, 0xc4564a, 0, 0.29, 0.36, g); const s = sign(title('work-healthcare'), 1.1, 0.2, { size: 60, pw: 520, post: 0.35 }, g); s.position.set(0, 0, 0.6); ringPut(g, 1.75, 250, 6.6); }
+  { const g = G(); B(0.9, 0.7, 0.7, 0xf2efe6, 0, 0, 0, g); B(0.36, 0.1, 0.03, 0xc4564a, 0, 0.42, 0.36, g); B(0.1, 0.36, 0.03, 0xc4564a, 0, 0.29, 0.36, g); const s = sign(title('work-healthcare'), 1.1, 0.2, { size: 60, pw: 520, post: 0.35 }, g); s.position.set(0, 0, 0.6); ringPut(g, 1.75, 250, 6.6); esparkBoard(g, 0, title('work-healthcare'), 0.58, (add) => { for (const x of [-0.3, 0.3]) add(0.16, 0.18, 0.03, x, 0.12, 0.35); }); }
   const taxis: THREE.Group[] = [];
   {
     const g = G(), ring = k.To(0.55, 0.02, LAMPM, g, 4, 40); ring.rotation.x = Math.PI / 2; ring.position.y = 0.03;
     for (let i = 0; i < 2; i++) { const c = dyn(G(g)); B(0.3, 0.12, 0.18, 0xdcaa3e, 0, 0.04, 0, c); B(0.16, 0.1, 0.16, 0x2f3d48, -0.02, 0.16, 0, c); c.userData.a = i * Math.PI; taxis.push(c); }
     const s = sign(title('work-mobility'), 1.1, 0.2, { size: 60, pw: 520, post: 0.35 }, g); s.position.set(0, 0, 0.75); ringPut(g, 1.75, 300, 6.6);
+    esparkBoard(g, 1, title('work-mobility'), 0.73);
   }
   await breathe();
   // two more industries at the same company, as small shopfronts
@@ -116,6 +136,7 @@ export default async function build(k: Kit): Promise<WorldDef> {
     B(0.14, 0.26, 0.02, 0x5a4030, 0, 0, 0.23, g);
     const s = sign(gr.label!.split(':')[0]!, 0.8, 0.18, { size: 60, pw: 420, post: 0.3 }, g); s.position.set(0, 0, 0.42);
     ringPut(g, 1.9, 345 + i * 38, 6.6);
+    esparkBoard(g, i + 2, gr.label!.split(':')[0]!, 0.4, (add) => { for (const x of [-0.19, 0.19]) add(0.12, 0.14, 0.02, x, 0.14, 0.23); });
   });
   for (const [r, y, a, pl] of [[4.75, 0, 20, 0], [4.75, 0, 76, 1], [4.75, 0, 200, 0], [3.7, 3.3, 250, 0], [3.7, 3.3, 45, 1], [2.9, 6.6, 110, 0], [2.95, 6.6, 185, 1]] as const) {
     const g = k.nocol(G());
@@ -139,11 +160,11 @@ export default async function build(k: Kit): Promise<WorldDef> {
   const stop = (p: PP[], w: number, f: V3) => { p[p.length - 1] = { ...p[p.length - 1]!, w, f }; return p; };
   const phases: Phase[] = [
     { space: true, at: [25, 0], dist: 3.1, sr: `Career Spire: three terraces, one for each chapter of work: ${free.company}, ${meru.company} and ${espark.company}.`, on: () => { type(false); hero.place(RP(4.05, 30, 0), F(4.05, 62, 0)); } },
-    { who: hero, cam: { yaw: -30, tall: 1.8 }, sr: spoken(free), on: () => { type(false); hero.place(RP(4.05, 30, 0)); hero.go([...stop(start.slice(1), 1.2, F(3.3, 62, 0)), ...stop(arc(4.05, 62, 90, 0), 1.2, F(2.6, 90, 0)), ...stop(arc(4.05, 90, 118, 0), 1.2, F(3.3, 118, 0)), ...arc(4.05, 118, 138, 0)]); } },
+    { who: hero, cam: { yaw: -30, tall: 1.8 }, boards: boards.free, sr: spoken(free), on: () => { type(false); hero.place(RP(4.05, 30, 0)); hero.go([...stop(start.slice(1), 1.2, F(3.3, 62, 0)), ...stop(arc(4.05, 62, 90, 0), 1.2, F(2.6, 90, 0)), ...stop(arc(4.05, 90, 118, 0), 1.2, F(3.3, 118, 0)), ...arc(4.05, 118, 138, 0)]); } },
     { who: hero, sr: 'Up the first spiral ramp.', on: () => { type(false); hero.place(RP(4.05, 138, 0)); hero.go([...R1, RP(3.4, 340, 3.3)]); } },
-    { who: hero, cam: { yaw: -25, tall: 1.8 }, sr: spoken(meru), on: () => { type(false); hero.place(RP(3.4, 340, 3.3)); hero.go([...stop(arc(3.5, 350, 390, 3.3), 1.4, F(2.2, 30, 3.3)), ...stop(arc(3.5, 30, 62, 3.3), 1, F(2.6, 62, 3.3))]); } },
+    { who: hero, cam: { yaw: -25, tall: 1.8 }, boards: boards.meru, sr: spoken(meru), on: () => { type(false); hero.place(RP(3.4, 340, 3.3)); hero.go([...stop(arc(3.5, 350, 390, 3.3), 1.4, F(2.2, 30, 3.3)), ...stop(arc(3.5, 30, 62, 3.3), 1, F(2.6, 62, 3.3))]); } },
     { who: hero, sr: 'Up the second ramp to the top terrace.', on: () => { type(false); hero.place(RP(3.5, 62, 3.3)); hero.go([...arc(3.5, 62, -24, 3.3).slice(1), ...R2, RP(2.6, 512, 6.6)]); } },
-    { who: hero, cam: { yaw: -35, tall: 1.8 }, sr: spoken(espark), on: () => { type(false); hero.place(RP(2.6, 512, 6.6)); hero.go([...arc(2.75, 152, 160, 6.6)], () => { hero.face = F(1.5, 160, 6.6); type(true); }); } },
+    { who: hero, cam: { yaw: -35, tall: 1.8 }, boards: boards.espark, sr: spoken(espark), on: () => { type(false); hero.place(RP(2.6, 512, 6.6)); hero.go([...arc(2.75, 152, 160, 6.6)], () => { hero.face = F(1.5, 160, 6.6); type(true); }); } },
   ];
   return { main: W, phases };
 }

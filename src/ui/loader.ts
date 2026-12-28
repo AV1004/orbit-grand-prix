@@ -14,10 +14,12 @@ export class Loader {
   private readonly arc: SVGCircleElement;
   private readonly pct: HTMLElement;
   private readonly sound: HTMLButtonElement;
+  private readonly tour: HTMLButtonElement;
   private soundOn: boolean;
   private isReady = false;
   onStart: ((sound: boolean) => void) | null = null;
   onRecruiter: (() => void) | null = null;
+  onTour: ((sound: boolean) => void) | null = null;
 
   constructor(parent: HTMLElement, soundOn: boolean) {
     this.soundOn = soundOn;
@@ -33,6 +35,7 @@ export class Loader {
         </button>
         <div class="loader-row">
           <button type="button" class="ic loader-sound"></button>
+          <button type="button" class="ic loader-tour" aria-disabled="true" aria-label="One-minute tour: the highlights, playing by themselves">${ICON.tour}</button>
           <button type="button" class="ic loader-2d" aria-label="Recruiter mode: the whole portfolio as a simple page">${ICON.recruiter}</button>
         </div>
       </div>`;
@@ -43,6 +46,8 @@ export class Loader {
     this.setSound(soundOn);
     this.go.addEventListener('click', () => { if (this.isReady) this.onStart?.(this.soundOn); });
     this.sound.addEventListener('click', () => this.setSound(!this.soundOn));
+    this.tour = this.root.querySelector('.loader-tour')!;
+    this.tour.addEventListener('click', () => { if (this.isReady) this.onTour?.(this.soundOn); });
     this.root.querySelector('.loader-2d')!.addEventListener('click', () => this.onRecruiter?.());
     parent.appendChild(this.root);
   }
@@ -66,6 +71,7 @@ export class Loader {
     this.isReady = true;
     this.go.classList.add('ready');
     this.go.removeAttribute('aria-disabled');
+    this.tour.removeAttribute('aria-disabled');
     this.go.setAttribute('aria-label', 'Launch');
     this.go.focus();
   }

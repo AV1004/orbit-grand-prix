@@ -8,9 +8,10 @@
  */
 import * as THREE from 'three';
 import { D2R, V3, unit, type World } from './kit.ts';
+import type { Board } from './boards.ts';
 import type { Walker } from './walkers.ts';
 
-export interface CamOpts { yaw?: number; back?: number; up?: number; ahead?: number; lookUp?: number; side?: number; /** how much further back on a tall phone screen (default 1.4) */ tall?: number }
+export interface CamOpts { yaw?: number; back?: number; up?: number; ahead?: number; lookUp?: number; side?: number; /** how much further back on a tall phone screen (default 1.4) */ tall?: number; /** on a tall phone screen look this far to the right (negative: left), so a sign beside him fits */ aim?: number }
 export interface Phase {
   /** a space shot of a whole world */
   space?: boolean;
@@ -24,6 +25,8 @@ export interface Phase {
   on?: () => void;
   /** words for screen readers (the offscreen mirror) */
   sr: string;
+  /** boards to read at this stop: each tap opens the next one before moving on */
+  boards?: Board[];
 }
 
 export class CamRig {
@@ -71,6 +74,16 @@ export class CamRig {
     return W;
   }
 
+  /** A straight look at a board: it fills a phone's width, and leaves some world around it on a wide screen. */
+  read(b: Board): void {
+    const q = b.g.getWorldQuaternion(tq), n = tv.set(0, 0, 1).applyQuaternion(q), ty = Math.tan((this.cam.fov * D2R) / 2);
+    this.up.set(0, 1, 0).applyQuaternion(q);
+    n.applyAxisAngle(this.up, this.yawOff * 0.6);
+    const d = Math.max((b.h / 2 / ty) * 1.55, ((b.w + 0.1) / 2 / (ty * this.cam.aspect)) * 1.1) * this.zoom;
+    b.g.localToWorld(this.target.copy(b.mid));
+    this.goal.copy(this.target).addScaledVector(n, d).addScaledVector(this.up, d * 0.07);
+  }
+
   chase(ph: Phase): World {
     const st = ph.who!, c = ph.cam || {}, p = st.p.getWorldPosition(new V3());
     const q = st.p.getWorldQuaternion(new THREE.Quaternion()), n = new V3(0, 1, 0).applyQuaternion(q).normalize();
@@ -81,7 +94,7 @@ export class CamRig {
     const tall = this.cam.aspect < 0.8;
     const back = (c.back || 1.75) * (tall ? c.tall ?? 1.4 : 1) * s * this.zoom, up = (c.up || 0.72) * s + this.pitchOff * s, ahead = (c.ahead || 1.8) * s, look = (c.lookUp || 0.85) * s, side = (c.side == null ? 0.22 : c.side) * (tall ? 0.5 : 1) * s;
     this.goal.copy(p).addScaledVector(n, up).addScaledVector(f, -back).addScaledVector(rt, side);
-    this.target.copy(p).addScaledVector(n, look).addScaledVector(f, ahead);
+    this.target.copy(p).addScaledVector(n, look).addScaledVector(f, ahead).addScaledVector(rt, tall ? (c.aim ?? 0) * s : 0);
     this.up.copy(n);
     const W = st.W;
     if (!W.cols.length) return W;

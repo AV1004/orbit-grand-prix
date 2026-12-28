@@ -14,6 +14,7 @@ import { LAMPM, WINM, newReg, type Reg } from './core.ts';
 import { tone, BUILDING, INKS } from './palette.ts';
 import { text } from './text.ts';
 import type { Walker } from './walkers.ts';
+import type { Board } from './boards.ts';
 
 export const V3 = THREE.Vector3;
 export type V3 = THREE.Vector3;
@@ -80,6 +81,9 @@ export interface SignOpts {
 }
 
 export type Upd = (dt: number, t: number) => void;
+/** What a tap on something does: open `href`, or run `act`. While `busy`, a tap goes through it. */
+export interface Tap { label: string; href?: string; act?: () => void; busy?: () => boolean }
+export interface Glint { o: THREE.Mesh; t: number; done: () => boolean }
 
 export class Kit {
   readonly scene = new THREE.Scene();
@@ -93,7 +97,10 @@ export class Kit {
   private seed = 1;
   private readonly flat = new Map<string, THREE.MeshBasicMaterial>();
   /** things a world can ask the app to do */
-  readonly actions: { home?: () => void } = {};
+  readonly actions: { home?: () => void; board?: (b: Board) => void } = {};
+  readonly boards: Board[] = [];
+  /** small stars that twinkle now and then on things worth a tap */
+  readonly glints: Glint[] = [];
 
   constructor(base: string, reducedMotion: boolean) {
     this.base = base;
@@ -207,25 +214,95 @@ export class Kit {
     }
     return g;
   };
-  /** Make an object tappable: opens `href` (or runs `act`). */
-  tappable = <T extends THREE.Object3D>(o: T, label: string, href?: string, act?: () => void): T => {
-    o.userData.tap = { label, href, act };
+  /** Make an object tappable: opens `href` (or runs `act`). `pad` makes small things easier to hit. */
+  tappable = <T extends THREE.Object3D>(o: T, label: string, href?: string, act?: () => void, pad = 0.06): T => {
+    o.userData.tap = { label, href, act } satisfies Tap;
     // an invisible hit box, so baking the visible parts can't break the tap
     o.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(o.matrixWorld).invert(), bx = new THREE.Box3(), m4 = new THREE.Matrix4();
     o.traverse((x) => {
       const me = x as THREE.Mesh;
-      if (!me.isMesh || (me as unknown as { isTroikaText?: boolean }).isTroikaText || 'textRenderInfo' in me || me.userData.lettering) return;
+      if (!me.isMesh || x instanceof THREE.InstancedMesh || (me as unknown as { isTroikaText?: boolean }).isTroikaText || 'textRenderInfo' in me || me.userData.lettering) return;
       me.geometry.computeBoundingBox();
       bx.union(me.geometry.boundingBox!.clone().applyMatrix4(m4.multiplyMatrices(inv, x.matrixWorld)));
     });
     if (!bx.isEmpty()) {
-      const sz = bx.getSize(new V3()).addScalar(0.06), hit = new THREE.Mesh(new THREE.BoxGeometry(sz.x, sz.y, sz.z), new THREE.MeshBasicMaterial({ visible: false }));
+      const sz = bx.getSize(new V3()).addScalar(pad), hit = new THREE.Mesh(new THREE.BoxGeometry(sz.x, sz.y, sz.z), new THREE.MeshBasicMaterial({ visible: false }));
       bx.getCenter(hit.position);
       o.add(hit);
     }
     this.picks.push(o);
     return o;
+  };
+
+  /** A small star that twinkles at x,y,z of `p` until `done`. */
+  glint = (p: THREE.Object3D, x: number, y: number, z: number, done: () => boolean, s = 1) => {
+    const sh = new THREE.Shape(), R = 0.09 * s, r = 0.018 * s;
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, q = i % 2 ? r : R; if (i) sh.lineTo(Math.sin(a) * q, Math.cos(a) * q); else sh.moveTo(0, q); }
+    const o = this.nopass(new THREE.Mesh(new THREE.ShapeGeometry(sh), this.basic(0xfff6d8, { fog: false })));
+    o.position.set(x, y, z);
+    this.dyn(o).userData.glint = true;
+    p.add(o);
+    this.glints.push({ o, t: this.glints.length * 1.7, done });
+  };
+  /** counts the stops of a visit, so a surprise answers once at each stop */
+  stop = 0;
+  /**
+   * A small surprise: tapping `o` runs `f` with p going 0 → 1 over `dur`
+   * seconds, then once more with 0 to put everything back. It answers once at
+   * each stop: the next tap there goes through and moves on, so nobody gets
+   * stuck tapping the same thing. `start` runs when it begins.
+   */
+  surprise = (o: THREE.Object3D, label: string, dur: number, f: (p: number, dt: number) => void, c: { pad?: number; start?: () => void; glint?: [number, number, number]; size?: number } = {}) => {
+    let p = -1, at = -1;
+    this.tappable(o, label, undefined, () => { if (p < 0) { p = 0; at = this.stop; c.start?.(); } }, c.pad);
+    (o.userData.tap as Tap).busy = () => p >= 0 || at === this.stop;
+    if (c.glint) this.glint(o, ...c.glint, () => at >= 0, c.size);
+    this.onUpdate((dt) => {
+      if (p < 0) return;
+      p = Math.min(1, p + dt / dur);
+      f(p, dt);
+      if (p >= 1) { p = -1; f(0, 0); }
+    });
+  };
+  /** An unseen box to tap, for things that are baked or made of many parts. */
+  spot = (p: THREE.Object3D, w: number, h: number, d: number, x = 0, y = 0, z = 0): THREE.Group => {
+    const g = this.G(p), m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
+    g.position.set(x, y, z);
+    g.userData.spot = true;
+    g.add(m);
+    return g;
+  };
+  /**
+   * A handful of bits thrown up from a point: call the result with p from 0
+   * (nothing) to 1 (gone again). One draw call. `place` moves it and picks
+   * new colours, so several things can share one.
+   */
+  burst = (parent: THREE.Object3D, o: { cols: number[]; n?: number; size?: number; geo?: THREE.BufferGeometry; wide?: number; up?: number; fall?: number; /** how far apart they already are when it starts, 0 to 1 */ from?: number }) => {
+    const n = o.n ?? 16, wide = o.wide ?? 0.7, up = o.up ?? 1.5, fall = o.fall ?? 1.3, size = o.size ?? 0.045, from = o.from ?? 0;
+    const im = new THREE.InstancedMesh(o.geo ?? new THREE.IcosahedronGeometry(1, 0), this.basic(0xffffff, { side: THREE.DoubleSide }), n);
+    im.frustumCulled = false;
+    im.count = 0;
+    const paint = (cols: number[]) => { const c = new THREE.Color(); for (let i = 0; i < n; i++) im.setColorAt(i, c.setHex(cols[i % cols.length]!)); im.instanceColor!.needsUpdate = true; };
+    paint(o.cols);
+    // spread evenly round the circle, by the golden angle; the world's own random row is left alone
+    const bits = Array.from({ length: n }, (_, i) => { const a = i * 2.4, f = ((i * 0.618) % 1); return { x: Math.cos(a) * (0.35 + f * 0.65) * wide, z: Math.sin(a) * (0.35 + f * 0.65) * wide, y: 0.7 + ((i * 0.382) % 1) * 0.6, s: 0.7 + f * 0.6, t: ((i * 0.27) % 1) * 0.25 }; });
+    this.dyn(im);
+    this.nopass(im);
+    parent.add(im);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3(), sv = new V3();
+    const run = (p: number) => {
+      im.count = p > 0 ? n : 0;
+      if (!p) return;
+      bits.forEach((b, i) => {
+        const k = clamp((p - b.t) / 0.75, 0, 1), s = size * b.s * Math.min(1, k * 8) * (1 - k * k * k);
+        const w = from + (1 - from) * k;
+        v.set(b.x * w, up * b.y * (k * 2 - k * k * fall), b.z * w);
+        im.setMatrixAt(i, m.compose(v, q.setFromEuler(e.set(k * 5 + i, k * 4, i)), sv.setScalar(s)));
+      });
+      im.instanceMatrix.needsUpdate = true;
+    };
+    return Object.assign(run, { o: im, paint, place: (host: THREE.Object3D, x: number, y: number, z: number) => { host.add(im); im.position.set(x, y, z); } });
   };
 
   // ---------- worlds ----------
@@ -311,14 +388,14 @@ export class Kit {
   bake = async (W: World) => {
     const g = W.g, m = W.mesh;
     g.updateMatrixWorld(true);
-    const hasDyn = (o: THREE.Object3D) => { let d = false; o.traverse((x) => { if (x.userData.dyn) d = true; }); return d; };
+    const hasDyn = (o: THREE.Object3D) => { let d = false; o.traverse((x) => { if (x.userData.dyn && !x.userData.glint) d = true; }); return d; };
     for (const c of [...g.children]) {
       await breathe();
       if (!(c as THREE.Group).isGroup || c.userData.dyn || c.userData.nocol || hasDyn(c)) continue;
       const ci = new THREE.Matrix4().copy(c.matrixWorld).invert(), bx = new THREE.Box3(), m4 = new THREE.Matrix4();
       c.traverse((o) => {
         const me = o as THREE.Mesh;
-        if (!me.isMesh || !me.geometry || o instanceof THREE.InstancedMesh) return;
+        if (!me.isMesh || !me.geometry || o instanceof THREE.InstancedMesh || o.parent?.userData.spot) return;
         if (!me.geometry.boundingBox) me.geometry.computeBoundingBox();
         bx.union(me.geometry.boundingBox!.clone().applyMatrix4(m4.multiplyMatrices(ci, o.matrixWorld)));
       });

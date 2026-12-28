@@ -29,7 +29,12 @@ export interface Experience {
   start: string;
   end: string;
   /** Industry sub-groups make long roles scannable. No client names. */
-  groups: { label?: string; highlights: string[] }[];
+  groups: {
+    label?: string;
+    highlights: string[];
+    /** The same work in two or three short lines, for the board that rises when you tap the building on Career Spire. */
+    board: string[];
+  }[];
   stack: string[];
 }
 
@@ -111,6 +116,11 @@ export const experience: Experience[] = [
           'Shipped patient statements end to end: email and paper generation, batching and automation, mail delivery through RevSpring, and a QR-code statement portal where patients pay online.',
           'Migrated the billing, patient-ledger and Square modules from Express to NestJS with zero-diff parity across 78 recorded API contracts.',
         ],
+        board: [
+          'Insurance claims, payments and patient statements, end to end',
+          'Real-time insurance eligibility checks through Stedi',
+          'Moved billing from Express to NestJS: 78 API contracts, zero differences',
+        ],
       },
       {
         label: 'Mobility: ride-hailing platform',
@@ -122,6 +132,11 @@ export const experience: Experience[] = [
           'Built the admin, hotel and B2B portals in React 19 (Redux Toolkit, AG Grid, Recharts, deck.gl heat maps), plus a FastAPI service that uses Gemini and Google Vision for driver document OCR and verification.',
           'Deployed and operated the platform on AWS EC2 with PM2, Vercel and Render.',
         ],
+        board: [
+          'Backend for riders, drivers, hotels and businesses',
+          'Real-time dispatch, driver matching and live trip sharing',
+          'Admin, hotel and business portals in React',
+        ],
       },
       {
         label: 'Restaurant tech: restaurant management platform',
@@ -130,6 +145,7 @@ export const experience: Experience[] = [
           'Built features on Next.js and Supabase, working across the whole Supabase stack: Postgres database functions, auth and storage.',
           'Used server-side rendering and server-sent events for live updates, and built QR-code flows and charts for dashboard pages.',
         ],
+        board: ['Features on Next.js and the whole Supabase stack', 'Live updates, QR-code flows and dashboard charts'],
       },
       {
         label: 'Real estate: CMS-driven property platform',
@@ -137,6 +153,7 @@ export const experience: Experience[] = [
         highlights: [
           'Added Google sign-in and built CMS admin panel features on a PERN stack (PostgreSQL, Express, React, Node.js) with Sequelize.',
         ],
+        board: ['Google sign-in and CMS admin panel features', 'PostgreSQL, Express, React and Node.js'],
       },
     ],
     stack: [
@@ -161,6 +178,11 @@ export const experience: Experience[] = [
           'Built messaging over WhatsApp, AWS SES and Twilio SMS, and event-driven audit logging with EventBridge and SQS.',
           'Developed procurement workflows for vendor discovery, RFQs and order automation, and contributed to the React frontend (MUI, shadcn/ui, TanStack Query).',
         ],
+        board: [
+          'Connected QuickBooks, Xero and Tally',
+          'Built the Auth, Audit, Messaging and Procurement microservices',
+          'Added OCR document processing and voice AI',
+        ],
       },
     ],
     stack: ['Node.js', 'gRPC', 'Microservices', 'PostgreSQL', 'MongoDB', 'AWS', 'React', 'MUI', 'shadcn/ui', 'TanStack Query'],
@@ -180,6 +202,11 @@ export const experience: Experience[] = [
           'Owned deployments and DevOps on AWS for freelance clients.',
           'Internship: built MERN e-commerce apps with Redux, REST APIs and Stripe payments.',
         ],
+        board: [
+          'Rebuilt a UK tutoring marketplace',
+          'Built an AI image-generation app end to end',
+          'Built a banking app with signed, encrypted transfers',
+        ],
       },
     ],
     stack: ['React', 'Node.js', 'Express', 'MongoDB', 'AWS', 'Stripe'],
@@ -190,6 +217,7 @@ export const education = [
   {
     degree: 'Bachelor of Engineering, Computer Engineering',
     institution: 'Gujarat Technological University (GTU)',
+    year: '2025', // [chat] 2026-12-28
   },
 ];
 
@@ -281,7 +309,7 @@ export const projects: Project[] = [
     tagline: 'Rebuild of a UK tutoring marketplace',
     description: 'A full rebuild of a UK marketplace that connects students with tutors.',
     myRole: 'Freelance full stack developer, including deployments and DevOps on AWS.',
-    tech: ['Full stack', 'AWS'],
+    tech: ['React', 'Node.js', 'Express', 'PostgreSQL', 'AWS'], // [chat] 2026-12-28
     images: [],
     featured: true,
     kind: 'work',
@@ -293,7 +321,8 @@ export const projects: Project[] = [
     tagline: 'AI image-generation web app',
     description: 'A web app that generates images with AI.',
     myRole: 'Freelance full stack developer, including deployments and DevOps on AWS.',
-    tech: ['Full stack', 'AWS'],
+    tech: ['React', 'Node.js', 'Express', 'MongoDB', 'AWS'], // [chat] 2026-12-28
+    integrations: ['OpenAI'],
     images: [],
     featured: true,
     kind: 'work',

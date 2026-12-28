@@ -9,6 +9,8 @@
 | To change | Edit | Then |
 |---|---|---|
 | Any text, job, project, skill, link | `src/content/portfolio.ts` | push |
+| The short lines on the Career Spire boards | `board` in `src/content/portfolio.ts` | push |
+| The stops of the one-minute tour | `src/system/tour.ts` | push |
 | The résumé PDF | `src/content/portfolio.ts` | `npm run resume`, commit the PDF |
 | A world | `src/worlds/<id>/index.ts` | push |
 | Colours of day and night | `src/engine/palette.ts` | push |

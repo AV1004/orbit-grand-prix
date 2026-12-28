@@ -67,6 +67,10 @@ body { line-height: 1.55; }
 .mirror nav button { position: fixed; left: -9999px; top: 0; }
 .mirror-content { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+@media (max-width: 380px) {
+  .corner { gap: 5px; }
+  .corner .ic { width: 38px; height: 38px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ic { transition: none; }
 }
@@ -96,6 +100,7 @@ body { line-height: 1.55; }
 .loader-go.ready::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid var(--accent); opacity: 0; animation: go-pulse 2.2s ease-out infinite; }
 @keyframes go-pulse { 0% { opacity: .55; transform: scale(.94); } 100% { opacity: 0; transform: scale(1.22); } }
 .loader-row { display: flex; gap: 10px; }
+.loader-tour[aria-disabled] { opacity: .45; }
 @media (prefers-reduced-motion: reduce) { .loader, .loader-go .arc { transition: none; } .loader-go.ready::after { animation: none; } }
 
 /* ---- shared content (2D page) -------------------------------------------------------- */

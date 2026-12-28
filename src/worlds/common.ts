@@ -19,7 +19,17 @@ export interface Look {
 }
 
 /** Little-me: the model as-is. */
-export const me = (k: Kit, s = 0.5) => animeBoy(k, { scale: s });
+export const me = (k: Kit, s = 0.5) => {
+  const g = animeBoy(k, { scale: s });
+  // at night a soft pool of light goes with him
+  const pool = k.glow(g, 1.1, 0, 0.04, 0, 0xffc98a).material as THREE.MeshBasicMaterial;
+  pool.map = k.canvasTex(64, 64, (c) => {
+    const r = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, '#fff'); r.addColorStop(0.45, '#8a8a8a'); r.addColorStop(1, '#000');
+    c.fillStyle = r; c.fillRect(0, 0, 64, 64);
+  }, '#000');
+  return g;
+};
 
 /** A neighbour. */
 export function neighbour(k: Kit, look: Look = {}): THREE.Group {

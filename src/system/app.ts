@@ -7,7 +7,8 @@
  *   world      one world's phases
  *
  * Right two-thirds of the screen = next, left third = back; arrows and Space
- * too; Esc leaves. Story mode runs star → every world in order. Worlds are
+ * too; Esc leaves. Story mode runs star → every world in order. The tour
+ * (tour.ts) plays the highlights in about a minute. Worlds are
  * separate scenes: the ship's arrival frames the small world exactly like
  * the big one's opening shot, and a short dip hides the swap.
  */
@@ -15,7 +16,7 @@ import * as THREE from 'three';
 import { breathe } from '../engine/breathe.ts';
 import { Engine, env, type Tod } from '../engine/core.ts';
 import { Input } from '../engine/input.ts';
-import { Kit, unit } from '../engine/kit.ts';
+import { Kit, unit, type Tap } from '../engine/kit.ts';
 import { WorldRun } from '../engine/runner.ts';
 import { loadGujarati, setFontBase, textsReady } from '../engine/text.ts';
 import { loadLittleMe } from '../characters/anime.ts';
@@ -27,9 +28,11 @@ import { Loader } from '../ui/loader.ts';
 import { Mirror } from '../ui/mirror.ts';
 import { Wait } from '../ui/wait.ts';
 import { prefs, SPEEDS, SPEED_FACTOR } from '../utils/prefs.ts';
+import { followed, visit } from '../utils/stats.ts';
 import { detectTier, qualityFor, rememberTier, type Tier } from '../utils/quality.ts';
 import { STREET, WORLDS, type WorldEntry } from '../worlds/index.ts';
 import { StarSystem } from './star.ts';
+import { TOUR } from './tour.ts';
 
 export interface AppOptions { onRecruiterMode(): void; onSlow(): void }
 export interface AppHandle { dispose(): void }
@@ -81,6 +84,8 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   let story = false;
   let auto = false;
   let autoT = 0;
+  /** the tour's current stop (-1 = not on tour), and how long it has been on screen */
+  let tour = -1, tourT = 0;
   let run: { entry: WorldEntry; idx: number; r: WorldRun } | null = null;
   let disposed = false;
   let started = false;
@@ -91,6 +96,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   const corner = new Corner(root, {
     onBack: () => home(),
     onStory: () => (story ? stopStory() : startStory()),
+    onTour: () => (tour >= 0 ? stopTour() : startTour()),
     onTod: () => { const t: Tod = env.tod === 'night' ? 'morning' : 'night'; env.tod = t; prefs.setTod(t); corner.setTod(t); audio.click(); },
     onTheme: () => { prefs.setTheme(prefs.theme() === 'white' ? 'cyan' : 'white'); applyTheme(); audio.click(); },
     onSound: () => { void audio.setEnabled(!audio.enabled); corner.setSound(audio.enabled); },
@@ -105,7 +111,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   const dots = new Dots(root);
   const hint = new TapHint(root);
   const wait = new Wait(root);
-  const mirror = new Mirror(root, WORLDS, { onOpen: (i) => { stopStory(); void flyWorld(i); }, onBack: () => home() });
+  const mirror = new Mirror(root, WORLDS, { onOpen: (i) => { stopTour(); stopStory(); void flyWorld(i); }, onBack: () => home() });
 
   // ---------- transitions ----------
   let dip: { t: number; mid: (() => void) | null } | null = null;
@@ -137,6 +143,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
         await breathe(true);
         const k = new Kit(base, reduced);
         k.actions.home = () => home();
+        k.actions.board = (b) => { const r = run?.r; if (!r) return; r.show(b); if (reduced) r.snap(); sync(); };
         const def = await mod.default(k);
         at(0.45);
         await textsReady(k.scene, 3000);
@@ -183,8 +190,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     loc = { at: 'world', i };
     r.go(Math.min(phase, r.n - 1));
     // a few hidden steps so walkers and bones are posed before the first frame
-    for (let n = 0; n < 3; n++) r.update(1 / 60, reduced);
-    r.snap();
+    settle(r, 0.05);
     mirror.setLinks(r.k.picks.map((o) => o.userData.tap as { label: string; href?: string; act?: () => void }));
     autoT = 0;
     audio.setWorld(e.id);
@@ -192,6 +198,13 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     sync();
     const next = WORLDS[i + 1];
     if (story && next) void next.load();
+  }
+  /** Let `s` seconds pass unseen, open the tour stop's board if it has one, and put the camera in place. */
+  function settle(r: WorldRun, s: number): void {
+    const stop = TOUR[tour], at = stop && 'world' in stop ? stop : null;
+    for (let n = Math.ceil((s + (at?.skip ?? 0)) * 60); n > 0; n--) r.update(1 / 60, reduced);
+    if (at?.board !== undefined) r.show(r.cur?.boards?.[at.board] ?? null);
+    r.snap();
   }
   /** Back in the star system, framed on the world we just left. */
   function leaveScene(): void {
@@ -206,6 +219,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
 
   // ---------- navigation ----------
   function home(): void {
+    stopTour();
     stopStory();
     if (loc.at === 'overview') return;
     if (loc.at === 'fly') { cut(() => { sys.cancel(); loc = { at: 'overview' }; sync(); }); return; }
@@ -214,6 +228,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   }
   function goStar(i: number): void { loc = { at: 'star', i }; sys.setShot(STAR_SHOTS[i]!); autoT = 0; sync(); }
   function startStory(): void {
+    stopTour();
     story = true;
     audio.click();
     if (loc.at === 'world') { sync(); return; }
@@ -222,6 +237,45 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   }
   function stopStory(): void { story = false; setAuto(false); sync(); }
   function setAuto(on: boolean): void { auto = on; autoT = 0; dots.setAuto(on); }
+
+  // ---------- the one-minute tour ----------
+  function startTour(): void {
+    stopStory();
+    audio.click();
+    visit('/tour');
+    goStop(0);
+  }
+  /** Leave the tour where it is. */
+  function stopTour(): void {
+    if (tour < 0) return;
+    tour = -1;
+    // a world prepared for a stop we will not reach
+    for (const w of WORLDS) if (building.has(w.id) && run?.entry !== w && !(loc.at === 'fly' && WORLDS[loc.to] === w)) drop(w);
+    sync();
+  }
+  function goStop(i: number): void {
+    const s = TOUR[i];
+    if (!s) return;
+    tour = i; tourT = 0;
+    if ('star' in s) {
+      if (loc.at === 'world') cut(() => { leaveScene(); goStar(s.star); }); else goStar(s.star);
+    } else {
+      const to = WORLDS.findIndex((w) => w.id === s.world), r = run?.r;
+      if (!r || run!.idx !== to) { if (r) cut(() => { void flyWorld(to, s.phase); }); else void flyWorld(to, s.phase); }
+      else if (r.i === s.phase && s.board !== undefined) r.show(r.cur?.boards?.[s.board] ?? null);
+      else cut(() => { r.go(s.phase, true); settle(r, 0); sync(); });
+    }
+    sync();
+  }
+  function stepTour(dt: number): void {
+    if (dip || loc.at === 'fly') return;
+    tourT += dt;
+    const now = TOUR[tour]!, then = TOUR.slice(tour).find((s) => 'world' in s && ('star' in now || s.world !== now.world));
+    // the next world gets ready while this one is on screen, so nobody waits for it
+    if (then && 'world' in then && tourT > 0.8) { const e = WORLDS.find((w) => w.id === then.world)!; if (!building.has(e.id)) void build(e).catch(() => undefined); }
+    if (tourT < now.hold) return;
+    if (tour < TOUR.length - 1) goStop(tour + 1); else stopTour();
+  }
 
   /** Another phase of this world; a short dip hides it when little-me has to be somewhere else. */
   function goPhase(i: number): void {
@@ -233,6 +287,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     autoT = 0;
     if (dip?.mid) return;
     if (loc.at === 'fly') { sys.finishFlight(); return; }
+    if (tour >= 0) { if (tour < TOUR.length - 1) goStop(tour + 1); else stopTour(); return; }
     if (loc.at === 'overview') { goStar(0); return; }
     if (loc.at === 'star') {
       if (loc.i < STAR_SHOTS.length - 1) goStar(loc.i + 1);
@@ -240,6 +295,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
       return;
     }
     const r = run!.r;
+    if (r.more()) { if (reduced) r.snap(); sync(); return; }
     if (r.i < r.n - 1) { goPhase(r.i + 1); return; }
     const to = run!.idx + 1;
     if (story && run!.idx >= 0 && to < WORLDS.length) cut(() => { void flyWorld(to); });
@@ -248,8 +304,10 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   function prev(): void {
     autoT = 0;
     if (dip?.mid || loc.at === 'overview' || loc.at === 'fly') return;
+    if (tour >= 0) { goStop(Math.max(0, tour - 1)); return; }
     if (loc.at === 'star') { if (loc.i > 0) goStar(loc.i - 1); else home(); return; }
     const r = run!.r;
+    if (r.less()) { if (reduced) r.snap(); sync(); return; }
     if (r.i > 0) goPhase(r.i - 1); else home();
   }
 
@@ -258,17 +316,19 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     if (disposed) return;
     corner.setBack(loc.at !== 'overview');
     corner.setStory(story);
+    corner.setTour(tour >= 0);
     let hash = '';
     if (loc.at === 'world' && run) {
       const r = run.r;
       dots.set(r.n, r.i);
-      mirror.say(r.cur?.sr ?? '');
+      mirror.say(r.board?.words ?? r.cur?.sr ?? '');
       hash = `#${run.entry.id}/${r.i + 1}`;
     } else if (loc.at === 'star') { dots.set(STAR_SHOTS.length, loc.i); mirror.say(STAR_SR[loc.i]!); hash = `#star/${loc.i + 1}`; }
     else if (loc.at === 'fly') { dots.set(0, 0); mirror.say(`Flying to ${WORLDS[loc.to]!.name}: ${WORLDS[loc.to]!.about}.`); }
     else { dots.set(0, 0); mirror.say(`${profile.name}, ${profile.role}. A star system of ${WORLDS.length} small worlds.`); }
-    const track = story ? WORLDS.length + 1 : 0;
-    dots.setTrack(track, loc.at === 'world' && run ? run.idx + 1 : loc.at === 'fly' ? loc.to + 1 : 0);
+    if (tour >= 0) { dots.set(0, 0); dots.setTrack(TOUR.length, tour); }
+    else dots.setTrack(story ? WORLDS.length + 1 : 0, loc.at === 'world' && run ? run.idx + 1 : loc.at === 'fly' ? loc.to + 1 : 0);
+    if (started && loc.at !== 'fly') visit(loc.at === 'world' && run ? `/${run.entry.id}` : loc.at === 'star' ? '/star' : '/');
     if (started && loc.at !== 'fly' && location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
   }
   function openHash(h: string): boolean {
@@ -285,21 +345,26 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
 
   // ---------- input ----------
   const ray = new THREE.Raycaster();
-  interface Tap { label: string; href?: string; act?: () => void }
   function tapUnder(ndc: THREE.Vector2): Tap | null {
-    if (!run || loc.at !== 'world' || !run.r.k.picks.length) return null;
+    // while a board is open a tap anywhere moves on, so nobody gets stuck reading
+    if (!run || loc.at !== 'world' || !run.r.k.picks.length || run.r.board) return null;
     ray.setFromCamera(ndc, engine.camera);
     const hits = ray.intersectObjects(run.r.k.picks, true);
     const hit = hits[0];
     if (!hit || hit.distance > 10) return null;
     let o: THREE.Object3D | null = hit.object;
-    while (o) { if (o.userData.tap) return o.userData.tap as Tap; o = o.parent; }
+    while (o) {
+      const t = o.userData.tap as Tap | undefined;
+      if (t) return t.busy?.() || (tour >= 0 && !t.href) ? null : t;
+      o = o.parent;
+    }
     return null;
   }
   const doTap = (t: Tap) => {
     audio.click();
     if (t.act) t.act();
     else if (t.href) {
+      followed(t.label);
       if (t.href.startsWith('mailto:') || t.href.startsWith('tel:')) location.href = t.href;
       else window.open(t.href, '_blank', 'noopener,noreferrer');
     }
@@ -317,7 +382,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
       };
     },
     onTapEmpty: (x) => { if (x > 1 / 3) next(); else prev(); },
-    onLongPress: () => { if (loc.at === 'overview') startStory(); setAuto(!auto); },
+    onLongPress: () => { stopTour(); if (loc.at === 'overview') startStory(); setAuto(!auto); },
     onAnyTap: () => { if (auto) { setAuto(false); return true; } return false; },
     orbit: (dx, dy) => {
       if (run && loc.at === 'world') {
@@ -336,7 +401,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     const inUi = !!el && (el.closest('button, a') !== null);
     if (e.key === 'ArrowRight' || e.key === 'PageDown' || ((e.key === ' ' || e.key === 'Enter') && !inUi)) { e.preventDefault(); setAuto(false); next(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); setAuto(false); prev(); }
-    else if (e.key === 'Escape') home();
+    else if (e.key === 'Escape') { const r = run?.r; if (r?.board && tour < 0) { r.show(null); if (reduced) r.snap(); sync(); } else home(); }
   };
   addEventListener('keydown', onKey);
   const onHash = () => { if (location.hash) openHash(location.hash); else home(); };
@@ -362,7 +427,8 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
       engine.lightFor(sys.focus, 4);
       (engine.stars.material as THREE.PointsMaterial).opacity = 1;
     }
-    if (auto && !dip && loc.at !== 'fly') { autoT += dt; if (run?.r.busy) autoT = Math.min(autoT, AUTO_STEP - 2.5); if (autoT > AUTO_STEP) next(); }
+    if (tour >= 0) stepTour(dt);
+    else if (auto && !dip && loc.at !== 'fly') { autoT += dt; if (run?.r.busy) autoT = Math.min(autoT, AUTO_STEP - 2.5); if (autoT > AUTO_STEP) next(); }
   }
   function draw(): void {
     if (run) run.r.render(); else engine.render(sys.k.scene, sys.k.reg);
@@ -371,7 +437,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     hint.place(engine.width / 2, engine.height / 2, showHint);
     if (dbg) dbg.textContent = `${fps.toFixed(0)} fps  ${tier}  dpr ${engine.dpr}\ncalls ${engine.calls}  tris ${engine.tris}\n${JSON.stringify(where())}\ncam ${engine.camera.position.toArray().map((x) => x.toFixed(1)).join(' ')}`;
   }
-  const where = () => ({ at: loc.at, world: run?.entry.id ?? null, phase: run ? run.r.i : loc.at === 'star' ? loc.i : -1, story, auto, dip: !!dip, flight: sys.flightS });
+  const where = () => ({ at: loc.at, world: run?.entry.id ?? null, phase: run ? run.r.i : loc.at === 'star' ? loc.i : -1, story, auto, tour, board: run?.r.board?.words ?? null, dip: !!dip, flight: sys.flightS });
   function frame(now: number): void {
     raf = requestAnimationFrame(frame);
     const raw = (now - last) / 1000;
@@ -407,6 +473,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
   draw();
   loader.progress(1);
   loader.ready();
+  loader.onTour = (sound) => { params.set('tour', ''); loader.onStart?.(sound); };
   loader.onStart = (sound) => {
     if (started) return;
     started = true;
@@ -417,7 +484,8 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
     canvas.focus({ preventScroll: true });
     const w = params.get('world');
     const h = w ? `#${w}/${Number(params.get('phase') ?? 0) + 1}` : location.hash;
-    if (!h || !openHash(h)) sync();
+    if (params.has('tour')) startTour();
+    else if (!h || !openHash(h)) sync();
     // the character and first world stream in while the star plays
     setTimeout(async () => {
       await loadLittleMe(base).catch(() => undefined);
@@ -429,7 +497,7 @@ export async function startWorld(root: HTMLElement, opts: AppOptions): Promise<A
 
   if (debug) {
     (window as unknown as { __hs: unknown }).__hs = {
-      state: where, next, prev, home, startStory, setAuto, THREE,
+      state: where, next, prev, home, startStory, startTour, setAuto, THREE,
       open: openHash,
       pause: (p: boolean) => { paused = p; manual = true; },
       tod: (t: Tod) => { env.tod = t; engine.stepTod(0, run?.r.k.reg ?? null, true); },

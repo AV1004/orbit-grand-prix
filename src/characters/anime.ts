@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { env } from '../engine/core.ts';
 import { gradientMap, type Kit } from '../engine/kit.ts';
 import { newRig, type Rig } from './rig.ts';
 
@@ -65,6 +66,27 @@ function hueTex(tex: THREE.Texture, deg: number, sat: number): THREE.Texture {
 }
 const MATS = new Map<string, THREE.MeshToonMaterial>();
 
+/** How strongly little-me's own soft light shows: 0 by day, 1 at night. */
+const NIGHT = { value: 0 };
+/**
+ * Little-me's night light: his own colours a little brighter, and a warm edge
+ * round hair and shoulders so he never sinks into the dark. The model and its
+ * textures stay exactly as they are, and by day nothing changes.
+ */
+function nightLight(m: THREE.MeshToonMaterial): void {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = NIGHT;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'uniform float uNight;\nvoid main() {')
+      .replace('#include <opaque_fragment>', `
+        // (some of the model's faces point inwards, hence abs)
+        float edge = 1. - abs(dot(normalize(vViewPosition), normalize(normal)));
+        outgoingLight += (diffuseColor.rgb * .2 + vec3(1., .8, .52) * smoothstep(.5, 1., edge) * .3) * uNight;
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'little-me';
+}
+
 export interface BoyOpts {
   /** hoodie hue shift in degrees (null = little-me's own red) */
   hue?: number | null;
@@ -100,6 +122,7 @@ export function animeBoy(k: Kit, o: BoyOpts = {}): THREE.Group {
     if (!m) {
       m = new THREE.MeshToonMaterial({ map, color: map ? 0xffffff : m0.color.getHex(), gradientMap, side: THREE.DoubleSide });
       m.userData.shared = true;
+      if (!lo) nightLight(m);
       MATS.set(key, m);
     }
     (x as THREE.Mesh).material = m;
@@ -131,6 +154,7 @@ export function animeBoy(k: Kit, o: BoyOpts = {}): THREE.Group {
   const M = new THREE.Quaternion(), Mi = new THREE.Quaternion(), Pw = new THREE.Quaternion(), Pwi = new THREE.Quaternion(), D = new THREE.Quaternion(), e = new THREE.Euler();
   k.late.push(() => {
     if (!g.visible || !g.parent) return;
+    NIGHT.value = env.lamp;
     inner.position.y = rig.body.position.y;
     inner.getWorldQuaternion(M);
     Mi.copy(M).invert();

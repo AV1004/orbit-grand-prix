@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { env, type Engine } from './core.ts';
+import type { Board } from './boards.ts';
 import { CamRig, type Phase } from './camera.ts';
 import { clamp, lerp, type Kit, type World } from './kit.ts';
 import { avoidPass } from './walkers.ts';
@@ -33,8 +34,8 @@ export class WorldRun {
   /** Characters over the horizon or far off are skipped (skinning is the dearest thing on a phone). */
   private cullPeople(): void {
     const cam = this.engine.camera.position, who = this.cur?.who;
-    // nobody may walk between the lens and the person being followed
-    const lens = who ? who.p.getWorldPosition(tv).distanceTo(cam) * 0.85 : 0;
+    // nobody may walk between the lens and the person being followed, or the board being read
+    const b = this.board, lens = b ? b.g.localToWorld(tv.copy(b.mid)).distanceTo(cam) : who ? who.p.getWorldPosition(tv).distanceTo(cam) * 0.85 : 0;
     for (const w of this.k.walkers) {
       w.p.getWorldPosition(tv);
       const d = tv.distanceTo(cam);
@@ -75,15 +76,42 @@ export class WorldRun {
 
   get n(): number { return this.def.phases.length; }
 
+  /** the board being read, if any */
+  board: Board | null = null;
+  show(b: Board | null): void {
+    if (b === this.board) return;
+    if (this.board) this.board.open = false;
+    this.board = b;
+    if (b) b.open = b.seen = true;
+    this.rig.begin();
+  }
+  /** Open the next board of this stop. False = all read, time to move on. */
+  more(): boolean {
+    const L = this.cur?.boards;
+    if (!L) return false;
+    const b = L[this.board ? L.indexOf(this.board) + 1 : 0];
+    if (!b) return false;
+    this.show(b);
+    return true;
+  }
+  /** Back to the board before, or to little-me. False = no board was open. */
+  less(): boolean {
+    if (!this.board) return false;
+    this.show(this.cur?.boards?.[this.cur.boards.indexOf(this.board) - 1] ?? null);
+    return true;
+  }
+
   /**
    * Go to phase i. Little-me never jumps to its start: from the phase before
    * he walks on (hurrying when tapped early). When that is too far, or going
    * back, the returned function puts him there: call it while the screen is
-   * covered. Null = nothing to hide.
+   * covered. Null = nothing to hide. `cut` puts him there at once (the screen is already covered).
    */
-  go(i: number): (() => void) | null {
+  go(i: number, cut = false): (() => void) | null {
     if (i < 0 || i >= this.n) return null;
     const first = !this.cur, back = i < this.i, L = this.k.walkers;
+    this.show(null);
+    this.k.stop++;
     this.i = i;
     this.cur = this.def.phases[i]!;
     this.rig.begin();
@@ -95,7 +123,7 @@ export class WorldRun {
       w.held = false;
       const gap = w.gap();
       if (gap < 0) continue;
-      if (first || !w.p.visible) w.settle(true);
+      if (first || cut || !w.p.visible) w.settle(true);
       else if (gap <= (back ? 0.3 : WALK_ON) * (w.p.scale.x / 0.5)) w.settle(false);
       else late = true;
     }
@@ -110,6 +138,7 @@ export class WorldRun {
 
   private goal(): World {
     const ph = this.cur!;
+    if (this.board) { this.rig.read(this.board); return this.def.main; }
     return ph.space ? this.rig.space(ph, this.def.main) : this.rig.chase(ph);
   }
 
@@ -122,12 +151,14 @@ export class WorldRun {
     for (const w of k.walkers) w.update(dt);
     avoidPass(k.walkers, dt);
     // when he hurries, the camera is carried along so he never runs out of the shot
-    if (who && who.boost > 1) this.rig.carry(tv4.subVectors(who.p.position, tv4).applyQuaternion(who.W.g.getWorldQuaternion(tq)).multiplyScalar(1 - 1 / who.boost));
+    if (who && who.boost > 1 && !this.board) this.rig.carry(tv4.subVectors(who.p.position, tv4).applyQuaternion(who.W.g.getWorldQuaternion(tq)).multiplyScalar(1 - 1 / who.boost));
     for (const f of k.late) f(dt);
+    for (const b of k.boards) b.step(dt, reducedMotion);
+    this.twinkle(dt, reducedMotion);
     if (!this.cur) return;
     const W = this.goal();
     this.rig.step(dt, reducedMotion ? 0.01 : this.cur.space ? 2.4 : 3.2);
-    this.rig.keep(this.cur.space || !who ? null : who.p.localToWorld(tv.set(0, 0.6, 0)), reducedMotion ? 1 : dt);
+    this.rig.keep(this.cur.space || !who || this.board ? null : who.p.localToWorld(tv.set(0, 0.6, 0)), reducedMotion ? 1 : dt);
     const cam = this.engine.camera;
     const ctr = W.g.getWorldPosition(tv), alt = cam.position.distanceTo(ctr) - W.r;
     const sk = clamp((W.r * 1.1 - alt) / (W.r * 0.8), 0, 1) * (W.noSky ? 0 : 1);
@@ -138,6 +169,21 @@ export class WorldRun {
     (this.engine.stars.material as THREE.PointsMaterial).opacity = 1 - sk * (env.tod === 'night' ? 0.55 : 0.97);
     this.engine.lightFor(ctr, W.r);
     this.cullTexts();
+  }
+
+  /** Every few seconds a small star turns once on the things that answer a tap, until they have been tapped. */
+  private twinkle(dt: number, still: boolean): void {
+    const cam = this.engine.camera;
+    for (const g of this.k.glints) {
+      g.t += dt;
+      const c = (g.t % 5.5) / 0.9, on = c < 1 && !still && !this.board && !this.cur?.space && !g.done();
+      g.o.visible = on;
+      if (!on) continue;
+      g.o.parent!.getWorldQuaternion(tq).invert().multiply(cam.quaternion);
+      g.o.quaternion.copy(tq);
+      g.o.rotateZ(c * 1.6);
+      g.o.scale.setScalar(Math.sin(c * Math.PI) + 0.001);
+    }
   }
 
   render(): void { this.engine.render(this.k.scene, this.k.reg); }

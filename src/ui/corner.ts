@@ -1,6 +1,6 @@
 /**
  * The only flat UI on screen: a corner cluster of icon buttons (back, story
- * mode, night/morning, theme, sound, orbit speed, recruiter mode) with
+ * mode, the one-minute tour, night/morning, theme, sound, orbit speed, recruiter mode) with
  * aria-labels and no visible text.
  */
 import type { Speed, Theme } from '../utils/prefs.ts';
@@ -20,6 +20,7 @@ export const ICON = {
   fast: svg('<path d="M2 6l6 6-6 6zM8.5 6l6 6-6 6zM15 6l6 6-6 6z" fill="currentColor"/>'),
   recruiter: svg('<rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
   story: svg('<circle cx="5" cy="17" r="2.2" fill="currentColor"/><circle cx="12" cy="7" r="2.2" fill="currentColor"/><circle cx="19" cy="15" r="2.2" fill="currentColor"/><path d="M6.4 15.3l4.3-6.4M13.4 8.6l4.3 4.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 2.2"/>'),
+  tour: svg('<circle cx="12" cy="13.5" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.8 2.8h4.4M12 3v3M18.2 6.6l1.3 1.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M10.3 10.4v6.2l4.9-3.1z" fill="currentColor"/>'),
   play: svg('<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>'),
 };
 const SPEED_LABEL: Record<Speed, string> = { pause: 'Orbits paused', slow: 'Orbit speed: slow', normal: 'Orbit speed: normal', fast: 'Orbit speed: fast' };
@@ -27,6 +28,7 @@ const SPEED_LABEL: Record<Speed, string> = { pause: 'Orbits paused', slow: 'Orbi
 export interface CornerHandlers {
   onBack(): void;
   onStory(): void;
+  onTour(): void;
   onTod(): void;
   onTheme(): void;
   onSound(): void;
@@ -36,7 +38,7 @@ export interface CornerHandlers {
 
 export class Corner {
   readonly root: HTMLElement;
-  private readonly b: Record<'back' | 'story' | 'tod' | 'theme' | 'sound' | 'speed' | 'recruiter', HTMLButtonElement>;
+  private readonly b: Record<'back' | 'story' | 'tour' | 'tod' | 'theme' | 'sound' | 'speed' | 'recruiter', HTMLButtonElement>;
 
   constructor(parent: HTMLElement, h: CornerHandlers) {
     this.root = document.createElement('div');
@@ -54,6 +56,7 @@ export class Corner {
     this.b = {
       back: mk('back', ICON.back, 'Back to the star system (Esc)', h.onBack),
       story: mk('story', ICON.story, '', h.onStory),
+      tour: mk('tour', ICON.tour, '', h.onTour),
       tod: mk('tod', '', '', h.onTod),
       theme: mk('theme', ICON.theme, '', h.onTheme),
       sound: mk('sound', '', '', h.onSound),
@@ -62,6 +65,7 @@ export class Corner {
     };
     this.b.back.hidden = true;
     this.setStory(false);
+    this.setTour(false);
     parent.appendChild(this.root);
   }
 
@@ -70,6 +74,11 @@ export class Corner {
     this.b.story.setAttribute('aria-pressed', String(on));
     this.b.story.setAttribute('aria-label', on ? 'Story mode on. Stop' : 'Story mode: visit every world in order');
     this.b.story.classList.toggle('active', on);
+  }
+  setTour(on: boolean): void {
+    this.b.tour.setAttribute('aria-pressed', String(on));
+    this.b.tour.setAttribute('aria-label', on ? 'One-minute tour playing. Stop' : 'One-minute tour: the highlights, playing by themselves');
+    this.b.tour.classList.toggle('active', on);
   }
   setTod(t: Tod): void {
     this.b.tod.innerHTML = t === 'night' ? ICON.morning : ICON.night;
