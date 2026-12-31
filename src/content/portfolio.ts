@@ -83,7 +83,7 @@ export const profile = {
   ],
   /** Resume "Objective" block. A condensed form of the bio. */
   summary:
-    'Full stack developer with 3 years of production experience across healthcare, mobility and fintech. I build React front ends, Node.js / NestJS microservices and AWS backends, with deep experience in payment, clearinghouse, accounting and messaging integrations.',
+    'Full stack developer with 3.5 years of production experience across healthcare, mobility and fintech. I build React front ends, Node.js / NestJS microservices and AWS backends, with deep experience in payment, clearinghouse, accounting and messaging integrations.',
   photo: '/images/valay.webp',
 } as const;
 
@@ -190,7 +190,7 @@ export const experience: Experience[] = [
   {
     company: 'Trixcape',
     role: 'Software Developer',
-    start: 'Sep 2023',
+    start: 'Jul 2023',
     end: 'Sep 2024',
     groups: [
       {
@@ -577,5 +577,5 @@ export const sports = {
 export const signposts = [
   { label: 'Based in', value: 'Ahmedabad, India' },
   { label: 'Role', value: 'Full Stack Developer' },
-  { label: 'Experience', value: '3 years' },
+  { label: 'Experience', value: '3.5 years' },
 ];
