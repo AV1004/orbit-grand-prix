@@ -189,7 +189,7 @@ export const experience: Experience[] = [
   },
   {
     company: 'Trixcape',
-    role: 'Full Stack Developer',
+    role: 'Software Developer',
     start: 'Sep 2023',
     end: 'Sep 2024',
     groups: [
