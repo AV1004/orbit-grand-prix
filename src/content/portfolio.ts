@@ -24,7 +24,7 @@ export type Todo = `TODO: ${string}`;
 export interface Experience {
   company: string;
   role: string;
-  /** Optional: left out where no single place applies (freelance). */
+  /** Optional: left out when it isn't given. */
   location?: string;
   start: string;
   end: string;
@@ -83,7 +83,7 @@ export const profile = {
   ],
   /** Resume "Objective" block. A condensed form of the bio. */
   summary:
-    'Full stack developer with 3 years of production experience across healthcare, mobility, fintech and education. I build React front ends, Node.js / NestJS microservices and AWS backends, with deep experience in payment, clearinghouse, accounting and messaging integrations.',
+    'Full stack developer with 3 years of production experience across healthcare, mobility and fintech. I build React front ends, Node.js / NestJS microservices and AWS backends, with deep experience in payment, clearinghouse, accounting and messaging integrations.',
   photo: '/images/valay.webp',
 } as const;
 
@@ -186,28 +186,6 @@ export const experience: Experience[] = [
       },
     ],
     stack: ['Node.js', 'gRPC', 'Microservices', 'PostgreSQL', 'MongoDB', 'AWS', 'React', 'MUI', 'shadcn/ui', 'TanStack Query'],
-  },
-  {
-    company: 'Freelance',
-    role: 'Full Stack Developer',
-    start: 'Jan 2024',
-    end: 'Aug 2024',
-    groups: [
-      {
-        // [chat] freelance role: full stack + deployments, DevOps, AWS
-        highlights: [
-          'Education: rebuilt a UK tutoring marketplace as a full stack developer, with React, Node.js, Express and PostgreSQL.',
-          'Generative AI: built an AI image-generation web app end to end with React, Node.js, Express, MongoDB and OpenAI.',
-          'Owned deployments and DevOps on AWS for freelance clients.',
-        ],
-        board: [
-          'Rebuilt a UK tutoring marketplace',
-          'Built an AI image-generation app end to end',
-          'Ran deployments and DevOps on AWS',
-        ],
-      },
-    ],
-    stack: ['React', 'Node.js', 'Express', 'PostgreSQL', 'MongoDB', 'AWS'],
   },
   {
     company: 'Trixcape',
@@ -331,7 +309,7 @@ export const projects: Project[] = [
     industry: 'Education',
     tagline: 'Rebuild of a UK tutoring marketplace',
     description: 'A full rebuild of a UK marketplace that connects students with tutors.',
-    myRole: 'Freelance full stack developer, including deployments and DevOps on AWS.',
+    myRole: 'Full stack developer, including deployments and DevOps on AWS.',
     tech: ['React', 'Node.js', 'Express', 'PostgreSQL', 'AWS'], // [chat] 2026-12-28
     images: [],
     featured: true,
@@ -343,7 +321,7 @@ export const projects: Project[] = [
     industry: 'Generative AI',
     tagline: 'AI image-generation web app',
     description: 'A web app that generates images with AI.',
-    myRole: 'Freelance full stack developer, including deployments and DevOps on AWS.',
+    myRole: 'Full stack developer, including deployments and DevOps on AWS.',
     tech: ['React', 'Node.js', 'Express', 'MongoDB', 'AWS'], // [chat] 2026-12-28
     integrations: ['OpenAI'],
     images: [],
