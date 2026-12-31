@@ -78,7 +78,7 @@ export const profile = {
   // [chat] approved 2026-12-14
   bio: [
     "I'm a full stack developer from Ahmedabad, India. I build production software end to end: React front ends, Node.js and NestJS backends, microservices, and the AWS infrastructure they run on.",
-    "Since 2024 I've shipped real products in healthcare, mobility, fintech and education. That includes an AI-powered medical records platform, a ride-hailing platform with real-time dispatch and live tracking, and accounting microservices for a fintech SaaS.",
+    "Since 2023 I've shipped real products in healthcare, mobility, fintech and education. That includes an AI-powered medical records platform, a ride-hailing platform with real-time dispatch and live tracking, and accounting microservices for a fintech SaaS.",
     "Away from work I build playful 3D experiences for the web with Three.js, like the star system you're flying through right now.",
   ],
   /** Resume "Objective" block. A condensed form of the bio. */
@@ -188,7 +188,7 @@ export const experience: Experience[] = [
     stack: ['Node.js', 'gRPC', 'Microservices', 'PostgreSQL', 'MongoDB', 'AWS', 'React', 'MUI', 'shadcn/ui', 'TanStack Query'],
   },
   {
-    company: 'Freelance & Internship',
+    company: 'Freelance',
     role: 'Full Stack Developer',
     start: 'Jan 2024',
     end: 'Aug 2024',
@@ -198,26 +198,49 @@ export const experience: Experience[] = [
         highlights: [
           'Education: rebuilt a UK tutoring marketplace as a full stack developer, with React, Node.js, Express and PostgreSQL.',
           'Generative AI: built an AI image-generation web app end to end with React, Node.js, Express, MongoDB and OpenAI.',
-          'Fintech: built a UPI-style banking app whose core is its security layer: an RSA-2048 key pair per user, SHA-256 signatures checked on sign-up and on every transfer, an AES-encrypted UPI PIN, and bcrypt-hashed passwords, device details and email OTPs.',
           'Owned deployments and DevOps on AWS for freelance clients.',
-          'Internship: built MERN e-commerce apps with Redux, REST APIs and Stripe payments.',
         ],
         board: [
           'Rebuilt a UK tutoring marketplace',
           'Built an AI image-generation app end to end',
-          'Built a banking app with signed, encrypted transfers',
+          'Ran deployments and DevOps on AWS',
         ],
       },
     ],
-    stack: ['React', 'Node.js', 'Express', 'MongoDB', 'AWS', 'Stripe'],
+    stack: ['React', 'Node.js', 'Express', 'PostgreSQL', 'MongoDB', 'AWS'],
+  },
+  {
+    company: 'Trixcape',
+    role: 'Full Stack Developer',
+    start: 'Sep 2023',
+    end: 'Sep 2024',
+    groups: [
+      {
+        // [chat] 2026-12-31: first job; UPI banking and web development projects
+        highlights: [
+          'UPI banking: built a UPI-style banking app whose core is its security layer: an RSA-2048 key pair per user, SHA-256 signatures checked on sign-up and on every transfer, an AES-encrypted UPI PIN, and bcrypt-hashed passwords, device details and email OTPs.',
+          'Web development: built MERN e-commerce apps with Redux, REST APIs and Stripe payments.',
+        ],
+        board: [
+          'Built a UPI banking app with signed, encrypted transfers',
+          'Built MERN e-commerce apps with Stripe payments',
+        ],
+      },
+    ],
+    stack: ['React', 'Redux', 'Node.js', 'Express', 'MongoDB', 'Stripe'],
   },
 ];
 
 export const education = [
   {
     degree: 'Bachelor of Engineering, Computer Engineering',
+    college: 'Gyanmanjari Institute of Technology, Bhavnagar', // [chat] 2026-12-31
     institution: 'Gujarat Technological University (GTU)',
+    start: '2021',
     year: '2025', // [chat] 2026-12-28
+    // GTU semester 8 grade report, May 2025
+    cgpa: '8.93',
+    cpi: '8.56',
   },
 ];
 

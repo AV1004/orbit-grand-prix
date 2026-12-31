@@ -4,8 +4,7 @@
  *
  *   node scripts/resume/build.ts            (Node >= 23.6 runs .ts directly)
  *
- * Layout mirrors the original LaTeX resume: centred header, OBJECTIVE,
- * TECHNICAL SKILLS, EXPERIENCE, PROJECTS, EDUCATION.
+ * Centred header, OBJECTIVE, TECHNICAL SKILLS, EXPERIENCE, EDUCATION.
  *
  * PDF printing uses a local headless Chromium (Playwright's cache) or
  * $CHROME_PATH. Vercel doesn't need this: the PDF is committed to public/.
@@ -21,7 +20,6 @@ import {
   education,
   experience,
   profile,
-  projects,
   site,
   skills,
 } from '../../src/content/portfolio.ts';
@@ -30,7 +28,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const outPdf = join(root, 'public', 'Valay_Andhariya_Resume.pdf');
 
 // ---- guard: never ship a resume with TODOs --------------------------------
-const content = JSON.stringify({ profile, contact, experience, education, skills, projects });
+const content = JSON.stringify({ profile, contact, experience, education, skills });
 const todos = content.match(/TODO:[^"]*/g);
 if (todos) {
   console.error('Resume has unresolved TODOs:\n  ' + todos.join('\n  '));
@@ -75,20 +73,6 @@ const expHtml = experience
   )
   .join('');
 
-// One page: the site itself is the "Portfolio" link in the header, so it isn't listed again.
-const notListed = ['cherry-fields', 'heliosphere'];
-const resumeProjects = projects.filter((p) => p.kind === 'personal' && p.featured && !notListed.includes(p.id));
-const projHtml = resumeProjects
-  .map(
-    (p) => `
-  <div class="entry">
-    <div class="row"><span><strong>${esc(p.title)}</strong>
-      ${p.live ? link(p.live, '(Live)') : ''} ${p.github ? link(p.github, '(Code)') : ''}</span></div>
-    <ul><li>${esc(p.description)} <em>Tech:</em> ${esc(p.tech.join(', '))}.</li></ul>
-  </div>`,
-  )
-  .join('');
-
 const contactBits = [
   esc(contact.phone),
   esc(profile.location.replace(', India', '')),
@@ -105,8 +89,8 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <style>
   @page { size: A4; margin: 7mm 10mm; }
   * { box-sizing: border-box; }
-  body { font-family: 'Latin Modern Roman', 'CMU Serif', 'Liberation Serif', 'Times New Roman', serif;
-         font-size: 8.5pt; line-height: 1.14; color: #111; margin: 0; }
+  body { font-family: 'Liberation Serif', 'Times New Roman', serif;
+         font-size: 9pt; line-height: 1.17; color: #111; margin: 0; padding: 0 1.5pt; }
   a { color: #1a3fd6; text-decoration: none; }
   h1 { text-align: center; font-size: 18pt; letter-spacing: .06em; margin: 0 0 2pt; }
   .contact { text-align: center; margin: 0 0 1pt; }
@@ -135,12 +119,13 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <h2>EXPERIENCE</h2>
   ${expHtml}
 
-  <h2>PROJECTS</h2>
-  ${projHtml}
-
   <h2>EDUCATION</h2>
   ${education
-    .map((ed) => `<div class="row"><strong>${esc(ed.degree)}</strong><span>${esc(ed.institution)}, ${esc(ed.year)}</span></div>`)
+    .map((ed) => `<div class="entry">
+    <div class="row"><strong>${esc(ed.degree)}</strong><span>${esc(ed.start)} – ${esc(ed.year)}</span></div>
+    <div class="row"><span>${esc(ed.college)}</span><em>${esc(ed.institution)}</em></div>
+    <div>CGPA: <strong>${esc(ed.cgpa)}</strong> / 10 &nbsp;|&nbsp; CPI: <strong>${esc(ed.cpi)}</strong> / 10</div>
+  </div>`)
     .join('')}
 </body></html>`;
 
